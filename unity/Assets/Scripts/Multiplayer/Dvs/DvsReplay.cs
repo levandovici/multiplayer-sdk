@@ -98,6 +98,17 @@ namespace Michitai.Multiplayer.Dvs
         /// <summary>Replay a local transcript and compare every claim. Throws on malformed data or divergence.</summary>
         public static DvsReplayResult Verify(byte[] transcript, IDVSSimulation simulation)
         {
+            var actual = Compare(transcript, simulation, out var mismatch, out bool resultMatches);
+            if (mismatch != null)
+                throw new InvalidDataException("State mismatch after " + mismatch.CompletedTicks + " ticks.");
+            if (!resultMatches) throw new InvalidDataException("Result mismatch.");
+            return actual;
+        }
+
+        /// <summary>Compute local evidence, including the first mismatching checkpoint, for a peer attestation.</summary>
+        public static DvsReplayResult Compare(byte[] transcript, IDVSSimulation simulation,
+            out DvsCheckpoint firstMismatch, out bool resultMatches)
+        {
             if (transcript == null || transcript.Length > DvsProtocol.MaxTranscriptBytes)
                 throw new InvalidDataException("Invalid transcript size.");
             var reader = new CanonicalReader(transcript);
@@ -137,13 +148,17 @@ namespace Michitai.Multiplayer.Dvs
             reader.RequireEnd();
 
             var actual = Run(simulation, initialState, seed, ticks, interval, commands);
+            firstMismatch = null;
             for (int i = 0; i < checkpointCount; i++)
             {
                 var checkpoint = actual.Checkpoints[i];
                 if (!checkpoint.Digest.SequenceEqual(hashes[i]))
-                    throw new InvalidDataException("State mismatch after " + checkpoint.CompletedTicks + " ticks.");
+                {
+                    firstMismatch = checkpoint;
+                    break;
+                }
             }
-            if (!actual.GetCanonicalResult().SequenceEqual(claim)) throw new InvalidDataException("Result mismatch.");
+            resultMatches = actual.GetCanonicalResult().SequenceEqual(claim);
             return actual;
         }
 
