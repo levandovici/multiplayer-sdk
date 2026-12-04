@@ -11,6 +11,8 @@ Open `ProtectedXp.unity` in the SDK's Unity project, or copy the archive's `Mult
 
 ## Integrate into a game
 
+Unity checks simulation code when scripts compile. The guide in `Multiplayer/Dvs/Analyzers/AnalyzerDiagnostics.md` covers each diagnostic and the cross-device replay check.
+
 Use the same `Client` as the existing Unity SDK player methods. Use `DvsClient.ConnectAsync` to sign in, or pass the node-local game and player IDs from an existing authenticated session to the constructor. Keep the match UUID, input UUIDs and mode revision across retries. Generate new UUIDs for new commands or matches.
 
 ```csharp
