@@ -112,6 +112,7 @@ namespace Michitai.Multiplayer
             try
             {
                 var response = JsonUtility.FromJson<T>(responseText) ?? new T();
+                response.HttpStatusCode = (int)res.StatusCode;
 
                 if (!response.success)
                 {
@@ -129,6 +130,7 @@ namespace Michitai.Multiplayer
 
                 // Return a default error response instead of throwing
                 var errorResponse = new T();
+                errorResponse.HttpStatusCode = (int)res.StatusCode;
                 errorResponse.success = false;
                 errorResponse.error = "Failed to deserialize response";
                 return errorResponse;

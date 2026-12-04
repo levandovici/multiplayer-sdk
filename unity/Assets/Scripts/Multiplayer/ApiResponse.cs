@@ -34,6 +34,7 @@ namespace Michitai.Multiplayer
     [System.Serializable]
     public abstract class ApiResponse
     {
+        public int HttpStatusCode { get; internal set; }
         /// <summary>
         /// Indicates whether the API request was successful.
         /// </summary>
