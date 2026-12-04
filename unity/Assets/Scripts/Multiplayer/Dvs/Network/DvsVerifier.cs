@@ -26,6 +26,7 @@ namespace Michitai.Multiplayer.Dvs
     {
         readonly DvsClient client;
         readonly IDvsSigner signer;
+        readonly bool allowLinkedPilot;
         Ballot pending;
         int polling;
 
@@ -33,7 +34,11 @@ namespace Michitai.Multiplayer.Dvs
         public event Action<string> RetryScheduled;
 
         public DvsVerifier(DvsClient client, IDvsSigner signer)
+            : this(client, signer, false) { }
+
+        public DvsVerifier(DvsClient client, IDvsSigner signer, bool allowLinkedPilot)
         {
+            this.allowLinkedPilot = allowLinkedPilot;
             this.client = client ?? throw new ArgumentNullException(nameof(client));
             this.signer = signer ?? throw new ArgumentNullException(nameof(signer));
         }
@@ -57,10 +62,12 @@ namespace Michitai.Multiplayer.Dvs
                     var job = (await client.Post<Assignment>(new ActionRequest { action = "poll" }, ct)).job;
                     if (job == null || string.IsNullOrEmpty(job.match)) return false;
                     var progress = await client.GetProgressAsync(ct);
-                    if (progress.provenance == "unverified") return false;
-                    if (job.challenge?.Length == 14 && long.TryParse(job.challenge[8], NumberStyles.None,
+                    bool pilot = allowLinkedPilot && progress.provenance == "unverified" &&
+                        job.challenge?.Length == 14 && job.challenge[7] == Profile.LinkedPilot;
+                    if (progress.provenance == "unverified" && !pilot) return false;
+                    if (!pilot && job.challenge?.Length == 14 && long.TryParse(job.challenge[8], NumberStyles.None,
                         CultureInfo.InvariantCulture, out long revision) && revision < progress.revision) return false;
-                    byte[] bytes = Validate(job, progress);
+                    byte[] bytes = Validate(job, progress, pilot);
                     JobReceived?.Invoke(job.match);
                     ct.ThrowIfCancellationRequested();
                     pending = Replay(job, bytes);
@@ -114,12 +121,12 @@ namespace Michitai.Multiplayer.Dvs
         static bool Uuid(string text) => Guid.TryParseExact(text, "D", out var id) && id.ToString("D") == text &&
             text[14] == '4' && "89ab".Contains(text[19].ToString());
 
-        byte[] Validate(Job job, DvsProgress progress)
+        byte[] Validate(Job job, DvsProgress progress, bool pilot)
         {
             var c = job.challenge;
             var roster = job.roster;
-            if (progress.provenance != "verified" || progress.revision <= 0 || c == null || c.Length != 14 ||
-                roster == null || roster.Length < 1 || roster.Length > 16 || roster.Any(p => p <= 0 || p == client.PlayerId) ||
+            if ((!pilot && (progress.provenance != "verified" || progress.revision <= 0)) || c == null || c.Length != 14 ||
+                roster == null || roster.Length < 1 || roster.Length > 100 || roster.Any(p => p <= 0 || p == client.PlayerId) ||
                 !roster.SequenceEqual(roster.Distinct().OrderBy(p => p)) || !Uuid(job.match) ||
                 job.transcript == null || job.transcript.Length > 43692)
                 throw new InvalidDataException("Invalid reviewer assignment or inactive progress revision.");
@@ -127,7 +134,7 @@ namespace Michitai.Multiplayer.Dvs
             var rosterJson = "[" + string.Join(",", roster.Select(p => Number(p))) + "]";
             if (bytes.Length > 32768 || c[0] != "michitai.dvs.attestation.v1" || c[1] != Number(client.GameId) ||
                 c[2] != job.match || c[3] != "sample.score" || c[4] != "1" || c[5] != "1" || c[6] != Profile.Build ||
-                c[7] != Profile.Policy || c[8] != Number(progress.revision) || c[9] != Digest(bytes) ||
+                c[7] != (pilot ? Profile.LinkedPilot : Profile.Policy) || c[8] != Number(pilot ? 0 : progress.revision) || c[9] != Digest(bytes) ||
                 c[10] != Number(client.PlayerId) || !Uuid(c[11]) || !long.TryParse(c[12], NumberStyles.None,
                     CultureInfo.InvariantCulture, out long deadline) || deadline <= 0 || c[12] != Number(deadline) ||
                 c[13] != Digest(Encoding.ASCII.GetBytes(rosterJson)))

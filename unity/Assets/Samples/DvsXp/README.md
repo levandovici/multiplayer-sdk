@@ -35,6 +35,8 @@ The verifier accepts an `IDvsSigner` that provides a raw 32-byte Ed25519 public 
 
 The managed signing library is the netstandard2.0 binary from Chaos.NaCl.Standard 1.0.0. Its SHA-256 is `f442b14191f55536e7b72ec83a056f5ed1c55aaa2f44a0f95f00a4a24a286311`. The upstream license is included beside the DLL. [NuGet package](https://www.nuget.org/packages/Chaos.NaCl.Standard/1.0.0)
 
+For an operator-configured linked pilot, create a match with `CreateLinkedPilotAsync(matchId, roster)`, join with revision 0 and construct each consenting worker with `new DvsVerifier(client, signer, allowLinkedPilot: true)`. The roster supports 1 to 100 participants. A successful pilot ends at `VERIFIED` with `dry_run=true` and leaves protected balances untouched.
+
 ## Repeat the acceptance test
 
 In the API repository, point `BASE_URI`, `API_TOKEN` and the normal PHP database environment at a fresh, disposable loopback Phase 3 stack with a seeded game, PHP and the authenticated coordinator running. The database name must begin with `test_`. The CLI and PHP server must share their session directory. Set `DVS_PHP_DB_HOST` to a PHP PDO host/port string if the SQL port differs from the default. Run the test with a licensed Windows Unity 6 editor.
