@@ -18,6 +18,7 @@ namespace Michitai.Multiplayer.Dvs
     }
 
     [Serializable] internal sealed class Enrollment : ActionRequest { public string build, publicKey; public bool timed_trial; }
+    [Serializable] internal sealed class ManifestEnrollment : ActionRequest { public string digest, publicKey; }
     [Serializable] internal sealed class Job { public string match, transcript; public int[] roster; public string[] challenge; }
     [Serializable] internal sealed class Assignment : ApiResponse { public Job job; }
     [Serializable] internal sealed class Ballot : ActionRequest { public string outcome, finalHash, resultHash, summary, signature; }
@@ -27,6 +28,7 @@ namespace Michitai.Multiplayer.Dvs
         readonly DvsClient client;
         readonly IDvsSigner signer;
         readonly bool allowLinkedPilot;
+        readonly DvsManifestBinding manifestBinding;
         Ballot pending;
         int polling;
 
@@ -34,11 +36,19 @@ namespace Michitai.Multiplayer.Dvs
         public event Action<string> RetryScheduled;
 
         public DvsVerifier(DvsClient client, IDvsSigner signer)
-            : this(client, signer, false) { }
+            : this(client, signer, false, null) { }
 
         public DvsVerifier(DvsClient client, IDvsSigner signer, bool allowLinkedPilot)
+            : this(client, signer, allowLinkedPilot, null) { }
+
+        /// <summary>Create a verifier for one exact manifest digest using replay code already installed in this build.</summary>
+        public DvsVerifier(DvsClient client, IDvsSigner signer, DvsManifestBinding manifestBinding)
+            : this(client, signer, false, manifestBinding) { }
+
+        DvsVerifier(DvsClient client, IDvsSigner signer, bool allowLinkedPilot, DvsManifestBinding manifestBinding)
         {
             this.allowLinkedPilot = allowLinkedPilot;
+            this.manifestBinding = manifestBinding;
             this.client = client ?? throw new ArgumentNullException(nameof(client));
             this.signer = signer ?? throw new ArgumentNullException(nameof(signer));
         }
@@ -48,8 +58,11 @@ namespace Michitai.Multiplayer.Dvs
             byte[] key = signer.GetPublicKey();
             if (key == null || key.Length != 32) throw new ArgumentException("Expected a raw Ed25519 public key.");
             byte[] prefix = { 0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00 };
+            string publicKey = Convert.ToBase64String(prefix.Concat(key).ToArray());
+            if (manifestBinding != null)
+                return client.Post<Ack>(new ManifestEnrollment { action = "enroll", digest = manifestBinding.Info.Digest, publicKey = publicKey }, ct);
             return client.Post<Ack>(new Enrollment { action = "enroll", build = Profile.Build,
-                publicKey = Convert.ToBase64String(prefix.Concat(key).ToArray()), timed_trial = allowLinkedPilot }, ct);
+                publicKey = publicKey, timed_trial = allowLinkedPilot }, ct);
         }
 
         public async Task<bool> PollOnceAsync(CancellationToken ct = default)
@@ -61,13 +74,22 @@ namespace Michitai.Multiplayer.Dvs
                 {
                     var job = (await client.Post<Assignment>(new ActionRequest { action = "poll" }, ct)).job;
                     if (job == null || string.IsNullOrEmpty(job.match)) return false;
-                    var progress = await client.GetProgressAsync(ct);
-                    bool pilot = allowLinkedPilot && progress.provenance == "unverified" &&
-                        job.challenge?.Length == 14 && Profile.IsLinkedPilot(job.challenge[7]);
-                    if (progress.provenance == "unverified" && !pilot) return false;
-                    if (!pilot && job.challenge?.Length == 14 && long.TryParse(job.challenge[8], NumberStyles.None,
-                        CultureInfo.InvariantCulture, out long revision) && revision < progress.revision) return false;
-                    byte[] bytes = Validate(job, progress, pilot);
+                    byte[] bytes;
+                    if (job.challenge?.Length == 17 && job.challenge[0] == "michitai.dvs.attestation.v2")
+                    {
+                        if (manifestBinding == null) throw new InvalidDataException("Received a manifest job without a manifest binding.");
+                        bytes = ValidateManifest(job);
+                    }
+                    else
+                    {
+                        var progress = await client.GetProgressAsync(ct);
+                        bool pilot = allowLinkedPilot && progress.provenance == "unverified" &&
+                            job.challenge?.Length == 14 && Profile.IsLinkedPilot(job.challenge[7]);
+                        if (progress.provenance == "unverified" && !pilot) return false;
+                        if (!pilot && job.challenge?.Length == 14 && long.TryParse(job.challenge[8], NumberStyles.None,
+                            CultureInfo.InvariantCulture, out long revision) && revision < progress.revision) return false;
+                        bytes = Validate(job, progress, pilot);
+                    }
                     JobReceived?.Invoke(job.match);
                     ct.ThrowIfCancellationRequested();
                     pending = Replay(job, bytes);
@@ -121,6 +143,30 @@ namespace Michitai.Multiplayer.Dvs
         static bool Uuid(string text) => Guid.TryParseExact(text, "D", out var id) && id.ToString("D") == text &&
             text[14] == '4' && "89ab".Contains(text[19].ToString());
 
+        byte[] ValidateManifest(Job job)
+        {
+            var binding = manifestBinding;
+            var manifest = binding.Info.Manifest;
+            var c = job.challenge;
+            var roster = job.roster;
+            if (c == null || c.Length != 17 || roster == null || roster.Length < 1 || roster.Length > 100 ||
+                roster.Any(p => p <= 0 || p == client.PlayerId) || !roster.SequenceEqual(roster.Distinct().OrderBy(p => p)) ||
+                !Uuid(job.match) || job.transcript == null)
+                throw new InvalidDataException("Invalid manifest reviewer assignment.");
+            byte[] bytes = Convert.FromBase64String(job.transcript);
+            var rosterJson = "[" + string.Join(",", roster.Select(p => Number(p))) + "]";
+            if (bytes.Length < 1 || bytes.Length > manifest.limits.bytes || c[0] != "michitai.dvs.attestation.v2" ||
+                c[1] != Number(client.GameId) || c[2] != job.match || c[3] != manifest.simulation ||
+                c[4] != Number(manifest.version) || c[5] != Number(manifest.protocol) || c[6] != manifest.build ||
+                c[7] != manifest.policy || c[8] != Number(binding.Info.Revision) || c[9] != Digest(bytes) ||
+                c[10] != Number(client.PlayerId) || !Uuid(c[11]) || !long.TryParse(c[12], NumberStyles.None,
+                    CultureInfo.InvariantCulture, out long deadline) || deadline <= 0 || c[12] != Number(deadline) ||
+                c[13] != Digest(Encoding.ASCII.GetBytes(rosterJson)) || c[14] != binding.Info.Digest ||
+                (c[15] ?? "") != (binding.Info.Target ?? "") || c[16] != Number(binding.Info.Target == null ? 0 : binding.Info.Generation))
+                throw new InvalidDataException("Manifest reviewer challenge differs from the installed pinned implementation.");
+            return bytes;
+        }
+
         byte[] Validate(Job job, DvsProgress progress, bool pilot)
         {
             var c = job.challenge;
@@ -165,7 +211,18 @@ namespace Michitai.Multiplayer.Dvs
             var vote = new Ballot { action = "attest", match = job.match };
             try
             {
-                var replay = DvsReplay.Compare(bytes, new ScoreSimulation(), out var mismatch, out bool matches);
+                DvsCheckpoint mismatch;
+                bool matches;
+                DvsReplayResult replay;
+                if (manifestBinding == null)
+                {
+                    replay = DvsReplay.Compare(bytes, new ScoreSimulation(), out mismatch, out matches);
+                }
+                else
+                {
+                    replay = DvsManifestReplay.Compare(bytes, manifestBinding.CreateSimulation(), manifestBinding.Info.Manifest,
+                        out mismatch, out matches);
+                }
                 vote.outcome = mismatch == null && matches ? "VALID" : "INVALID";
                 vote.finalHash = replay.FinalStateHash;
                 vote.resultHash = replay.ResultHash;

@@ -30,6 +30,8 @@ namespace Michitai.Multiplayer.Dvs
     [Serializable] internal class ActionRequest { public string action, match; }
     [Serializable] internal sealed class CreateRequest : ActionRequest { public int[] roster; public long revision; }
     [Serializable] internal sealed class PilotCreateRequest : ActionRequest { public int[] roster; public bool timed_trial; }
+    [Serializable] internal sealed class ManifestCreateRequest : ActionRequest { public int[] roster; public long revision; public string digest, initial; }
+    [Serializable] internal sealed class ManifestTargetCreateRequest : ActionRequest { public int[] roster; public long revision, generation; public string digest, initial, target; }
     [Serializable] internal sealed class InputRequest : ActionRequest { public string id, payload; public int tick, type; }
     [Serializable] internal sealed class SubmitRequest : ActionRequest { public string transcript; }
     [Serializable] internal sealed class SaveRequest : ActionRequest { public long revision, version, xp; }
@@ -45,15 +47,26 @@ namespace Michitai.Multiplayer.Dvs
         internal const string LinkedPilot = "pilot-linked-v1-8-of-10";
         internal const string TimedPilot = "pilot-linked-timed-v1-8-of-10";
         internal static bool IsLinkedPilot(string policy) => policy == LinkedPilot || policy == TimedPilot;
-        public string simulation, build, initial, policy;
+        public string simulation, build, initial, policy, digest, target;
         public int protocol, version, ticks, interval;
-        public long revision;
+        public long revision, generation;
 
         internal void Check(long expected)
         {
             if (simulation != "sample.score" || build != Build || initial != "BwAAAA==" || (expected == 0 ? !IsLinkedPilot(policy) : policy != Policy) ||
                 protocol != 1 || version != 1 || ticks != 5 || interval != 2 || revision != expected || revision < 0)
                 throw new InvalidDataException("Unsupported score profile or stale verification revision.");
+        }
+
+        internal void CheckManifest(DvsManifestBinding binding)
+        {
+            var manifest = binding.Info.Manifest;
+            if (simulation != manifest.simulation || version != manifest.version || build != manifest.build || protocol != manifest.protocol ||
+                policy != manifest.policy || digest != binding.Info.Digest || revision != binding.Info.Revision || ticks != manifest.limits.ticks ||
+                interval != manifest.limits.interval || (target ?? "") != (binding.Info.Target ?? "") ||
+                (target == null ? 0 : generation) != (binding.Info.Target == null ? 0 : binding.Info.Generation))
+                throw new InvalidDataException("Coordinator returned a different manifest profile.");
+            DvsManifest.CheckInt32Record(Convert.FromBase64String(initial ?? ""), manifest.initial, "initial state");
         }
     }
 
@@ -72,22 +85,30 @@ namespace Michitai.Multiplayer.Dvs
         readonly string token;
         public int GameId { get; }
         public int PlayerId { get; }
+        public DvsManifestBinding ManifestBinding { get; }
         public event Action<string, DvsStatus> StatusChanged;
 
         public DvsClient(Client client, int gameId, int playerId, string playerToken)
+            : this(client, gameId, playerId, playerToken, null) { }
+
+        public DvsClient(Client client, int gameId, int playerId, string playerToken, DvsManifestBinding manifestBinding)
         {
             this.client = client ?? throw new ArgumentNullException(nameof(client));
             if (gameId <= 0 || playerId <= 0) throw new ArgumentOutOfRangeException("Expected positive game and player IDs.");
             GameId = gameId;
             PlayerId = playerId;
+            ManifestBinding = manifestBinding;
             token = !string.IsNullOrEmpty(playerToken) ? playerToken : throw new ArgumentException("Missing player token.");
         }
 
-        public static async Task<DvsClient> ConnectAsync(Client client, string playerToken, CancellationToken ct = default)
+        public static async Task<DvsClient> ConnectAsync(Client client, string playerToken, CancellationToken ct = default) =>
+            await ConnectAsync(client, playerToken, null, ct);
+
+        public static async Task<DvsClient> ConnectAsync(Client client, string playerToken, DvsManifestBinding manifestBinding, CancellationToken ct = default)
         {
             var login = await Players.Players.AuthenticatePlayer<object>(client, playerToken, ct);
             if (!login.success || login.player == null) throw new DvsRequestException(login.HttpStatusCode, login.error ?? "Player login failed.");
-            return new DvsClient(client, login.player.game_id, login.player.id, playerToken);
+            return new DvsClient(client, login.player.game_id, login.player.id, playerToken, manifestBinding);
         }
 
         internal async Task<T> Post<T>(object request, CancellationToken ct) where T : ApiResponse, new()
@@ -124,6 +145,37 @@ namespace Michitai.Multiplayer.Dvs
             return Open(id, capture, revision);
         }
 
+        DvsManifestBinding RequireBinding()
+        {
+            if (ManifestBinding == null) throw new InvalidOperationException("This DVS client has no manifest binding.");
+            return ManifestBinding;
+        }
+
+        /// <summary>Create an outcome-only match pinned to this client's installed manifest binding.</summary>
+        public async Task<DvsMatch> CreateManifestAsync(Guid matchId, int[] roster, int[] initialValues, CancellationToken ct = default)
+        {
+            var binding = RequireBinding();
+            var manifest = binding.Info.Manifest;
+            byte[] initialState = DvsManifest.EncodeInt32Record(manifest.initial, initialValues);
+            string id = matchId.ToString("D"), initial = Convert.ToBase64String(initialState);
+            object request = binding.Info.Target == null
+                ? (object)new ManifestCreateRequest { action = "create", match = id, roster = roster, revision = binding.Info.Revision,
+                    digest = binding.Info.Digest, initial = initial }
+                : new ManifestTargetCreateRequest { action = "create", match = id, roster = roster, revision = binding.Info.Revision,
+                    digest = binding.Info.Digest, initial = initial, target = binding.Info.Target, generation = binding.Info.Generation };
+            var capture = await Post<Capture>(request, ct);
+            return OpenManifest(id, capture, binding);
+        }
+
+        /// <summary>Join a manifest-pinned match and validate the frozen server profile against the installed implementation.</summary>
+        public async Task<DvsMatch> JoinManifestAsync(Guid matchId, CancellationToken ct = default)
+        {
+            var binding = RequireBinding();
+            string id = matchId.ToString("D");
+            var capture = await Post<Capture>(new ActionRequest { action = "join", match = id }, ct);
+            return OpenManifest(id, capture, binding);
+        }
+
         public Task<DvsMatch> CreateLinkedPilotAsync(Guid matchId, int[] roster, CancellationToken ct = default) =>
             CreatePilotAsync(matchId, roster, false, ct);
 
@@ -147,6 +199,16 @@ namespace Michitai.Multiplayer.Dvs
                 capture.seed != seed.ToString("x16", CultureInfo.InvariantCulture))
                 throw new InvalidDataException("Invalid coordinator seed.");
             return new DvsMatch(this, id, revision, seed);
+        }
+
+        DvsMatch OpenManifest(string id, Capture capture, DvsManifestBinding binding)
+        {
+            if (capture.profile == null) throw new InvalidDataException("Missing manifest profile.");
+            capture.profile.CheckManifest(binding);
+            if (!ulong.TryParse(capture.seed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong seed) ||
+                capture.seed != seed.ToString("x16", CultureInfo.InvariantCulture))
+                throw new InvalidDataException("Invalid coordinator seed.");
+            return new DvsMatch(this, id, binding, seed);
         }
 
         public Task<DvsStatus> GetStatusAsync(Guid matchId, CancellationToken ct = default) =>
@@ -174,11 +236,20 @@ namespace Michitai.Multiplayer.Dvs
         public string Id { get; }
         public long Revision { get; }
         public ulong Seed { get; }
+        public DvsManifestBinding ManifestBinding { get; }
         internal DvsMatch(DvsClient client, string id, long revision, ulong seed)
         {
             this.client = client;
             Id = id;
             Revision = revision;
+            Seed = seed;
+        }
+        internal DvsMatch(DvsClient client, string id, DvsManifestBinding binding, ulong seed)
+        {
+            this.client = client;
+            Id = id;
+            ManifestBinding = binding ?? throw new ArgumentNullException(nameof(binding));
+            Revision = binding.Info.Revision;
             Seed = seed;
         }
 
@@ -193,20 +264,45 @@ namespace Michitai.Multiplayer.Dvs
                 type = (int)command, payload = Convert.ToBase64String(payload.ToArray()) }, ct);
         }
 
+        /// <summary>Record one manifest command; values exactly follow the declared ordered i32 schema.</summary>
+        public Task RecordManifestAsync(Guid inputId, int tick, int commandId, int[] values, CancellationToken ct = default)
+        {
+            if (ManifestBinding == null) throw new InvalidOperationException("This match has no manifest binding.");
+            var command = Array.Find(ManifestBinding.Info.Manifest.commands, candidate => candidate.id == commandId);
+            if (command == null) throw new ArgumentException("Unknown manifest command.", nameof(commandId));
+            byte[] payload = DvsManifest.EncodeInt32Record(command.fields, values);
+            return client.Post<Ack>(new InputRequest { action = "input", match = Id, id = inputId.ToString("D"), tick = tick,
+                type = commandId, payload = Convert.ToBase64String(payload) }, ct);
+        }
+
         public async Task<DvsStatus> SubmitAsync(CancellationToken ct = default)
         {
             var capture = await client.Post<Capture>(new ActionRequest { action = "inputs", match = Id }, ct);
             if (capture.profile == null || capture.inputs == null) throw new InvalidDataException("Missing score capture.");
-            capture.profile.Check(Revision);
+            if (ManifestBinding == null) capture.profile.Check(Revision);
+            else capture.profile.CheckManifest(ManifestBinding);
             if (capture.seed != Seed.ToString("x16", CultureInfo.InvariantCulture))
                 throw new InvalidDataException("Coordinator returned a different match seed.");
             var profile = capture.profile;
-            var recorder = new DvsRecorder(client.GameId.ToString(CultureInfo.InvariantCulture), Id, profile.simulation,
-                profile.version, Convert.FromBase64String(profile.initial), Seed, profile.ticks, profile.interval);
-            foreach (var input in capture.inputs)
-                recorder.Record(new DvsCommand(input.tick, input.sequence, input.sender.ToString(CultureInfo.InvariantCulture),
-                    input.type, Convert.FromBase64String(input.payload)));
-            var bytes = recorder.Finish(new ScoreSimulation());
+            byte[] initial = Convert.FromBase64String(profile.initial);
+            string game = client.GameId.ToString(CultureInfo.InvariantCulture);
+            byte[] bytes;
+            if (ManifestBinding == null)
+            {
+                var recorder = new DvsRecorder(game, Id, profile.simulation, profile.version, initial, Seed, profile.ticks, profile.interval);
+                foreach (var input in capture.inputs)
+                    recorder.Record(new DvsCommand(input.tick, input.sequence, input.sender.ToString(CultureInfo.InvariantCulture),
+                        input.type, Convert.FromBase64String(input.payload)));
+                bytes = recorder.Finish(new ScoreSimulation());
+            }
+            else
+            {
+                var recorder = new DvsManifestRecorder(game, Id, ManifestBinding.Info.Manifest, initial, Seed);
+                foreach (var input in capture.inputs)
+                    recorder.Record(new DvsCommand(input.tick, input.sequence, input.sender.ToString(CultureInfo.InvariantCulture),
+                        input.type, Convert.FromBase64String(input.payload)));
+                bytes = recorder.Finish(ManifestBinding.CreateSimulation());
+            }
             var result = await client.Post<DvsStatus>(new SubmitRequest { action = "submit", match = Id,
                 transcript = Convert.ToBase64String(bytes) }, ct);
             if (result.commitment != DvsProtocol.Hex(DvsProtocol.Hash(bytes)))

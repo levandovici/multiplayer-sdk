@@ -97,6 +97,40 @@ namespace Michitai.Multiplayer.Dvs
             }
         }
 
+        /// <summary>Encode one ordered i32 record exactly as it appears inside initial state or a command payload.</summary>
+        public static byte[] EncodeInt32Record(DvsManifestField[] fields, int[] values)
+        {
+            if (fields == null || values == null || values.Length != fields.Length)
+                throw new ArgumentException("Values must exactly match the manifest field order.");
+            var writer = new CanonicalWriter();
+            for (int i = 0; i < fields.Length; i++)
+            {
+                if (values[i] < fields[i].min || values[i] > fields[i].max)
+                    throw new ArgumentOutOfRangeException(nameof(values), fields[i].name + " is outside its manifest bounds.");
+                writer.WriteInt32(values[i]);
+            }
+            return writer.ToArray();
+        }
+
+        internal static void CheckInt32Record(byte[] record, DvsManifestField[] fields, string kind)
+        {
+            if (record == null || fields == null || record.Length != fields.Length * sizeof(int))
+                throw new InvalidDataException("Invalid " + kind + " encoding.");
+            var reader = new CanonicalReader(record);
+            CheckInt32Payload(reader, fields, kind);
+            reader.RequireEnd();
+        }
+
+        internal static void CheckInt32Payload(CanonicalReader reader, DvsManifestField[] fields, string kind)
+        {
+            foreach (var field in fields)
+            {
+                int value = reader.ReadInt32();
+                if (value < field.min || value > field.max)
+                    throw new InvalidDataException(kind + " field " + field.name + " is outside its manifest bounds.");
+            }
+        }
+
         static void Quote(StringBuilder output, string value)
         {
             output.Append('"');
