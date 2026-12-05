@@ -17,7 +17,7 @@ namespace Michitai.Multiplayer.Dvs
         byte[] Sign(byte[] payload);
     }
 
-    [Serializable] internal sealed class Enrollment : ActionRequest { public string build, publicKey; }
+    [Serializable] internal sealed class Enrollment : ActionRequest { public string build, publicKey; public bool timed_trial; }
     [Serializable] internal sealed class Job { public string match, transcript; public int[] roster; public string[] challenge; }
     [Serializable] internal sealed class Assignment : ApiResponse { public Job job; }
     [Serializable] internal sealed class Ballot : ActionRequest { public string outcome, finalHash, resultHash, summary, signature; }
@@ -49,7 +49,7 @@ namespace Michitai.Multiplayer.Dvs
             if (key == null || key.Length != 32) throw new ArgumentException("Expected a raw Ed25519 public key.");
             byte[] prefix = { 0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00 };
             return client.Post<Ack>(new Enrollment { action = "enroll", build = Profile.Build,
-                publicKey = Convert.ToBase64String(prefix.Concat(key).ToArray()) }, ct);
+                publicKey = Convert.ToBase64String(prefix.Concat(key).ToArray()), timed_trial = allowLinkedPilot }, ct);
         }
 
         public async Task<bool> PollOnceAsync(CancellationToken ct = default)
@@ -63,7 +63,7 @@ namespace Michitai.Multiplayer.Dvs
                     if (job == null || string.IsNullOrEmpty(job.match)) return false;
                     var progress = await client.GetProgressAsync(ct);
                     bool pilot = allowLinkedPilot && progress.provenance == "unverified" &&
-                        job.challenge?.Length == 14 && job.challenge[7] == Profile.LinkedPilot;
+                        job.challenge?.Length == 14 && Profile.IsLinkedPilot(job.challenge[7]);
                     if (progress.provenance == "unverified" && !pilot) return false;
                     if (!pilot && job.challenge?.Length == 14 && long.TryParse(job.challenge[8], NumberStyles.None,
                         CultureInfo.InvariantCulture, out long revision) && revision < progress.revision) return false;
@@ -134,7 +134,7 @@ namespace Michitai.Multiplayer.Dvs
             var rosterJson = "[" + string.Join(",", roster.Select(p => Number(p))) + "]";
             if (bytes.Length > 32768 || c[0] != "michitai.dvs.attestation.v1" || c[1] != Number(client.GameId) ||
                 c[2] != job.match || c[3] != "sample.score" || c[4] != "1" || c[5] != "1" || c[6] != Profile.Build ||
-                c[7] != (pilot ? Profile.LinkedPilot : Profile.Policy) || c[8] != Number(pilot ? 0 : progress.revision) || c[9] != Digest(bytes) ||
+                (pilot ? !Profile.IsLinkedPilot(c[7]) : c[7] != Profile.Policy) || c[8] != Number(pilot ? 0 : progress.revision) || c[9] != Digest(bytes) ||
                 c[10] != Number(client.PlayerId) || !Uuid(c[11]) || !long.TryParse(c[12], NumberStyles.None,
                     CultureInfo.InvariantCulture, out long deadline) || deadline <= 0 || c[12] != Number(deadline) ||
                 c[13] != Digest(Encoding.ASCII.GetBytes(rosterJson)))

@@ -19,7 +19,7 @@ namespace Michitai.Multiplayer.Dvs
     public sealed class DvsStatus : ApiResponse
     {
         public string status, commitment;
-        public long deadline;
+        public long deadline, settlement_deadline;
         public bool verification_delayed, dry_run;
         public bool IsTerminal => status == "COMMITTED" || status == "CANCELLED" || status == "EXPIRED" || status == "REJECTED" ||
             (dry_run && (status == "VERIFIED" || status == "DISPUTED"));
@@ -29,7 +29,7 @@ namespace Michitai.Multiplayer.Dvs
     [Serializable] internal sealed class Ranking : ApiResponse { public DvsRank[] players; }
     [Serializable] internal class ActionRequest { public string action, match; }
     [Serializable] internal sealed class CreateRequest : ActionRequest { public int[] roster; public long revision; }
-    [Serializable] internal sealed class PilotCreateRequest : ActionRequest { public int[] roster; }
+    [Serializable] internal sealed class PilotCreateRequest : ActionRequest { public int[] roster; public bool timed_trial; }
     [Serializable] internal sealed class InputRequest : ActionRequest { public string id, payload; public int tick, type; }
     [Serializable] internal sealed class SubmitRequest : ActionRequest { public string transcript; }
     [Serializable] internal sealed class SaveRequest : ActionRequest { public long revision, version, xp; }
@@ -43,13 +43,15 @@ namespace Michitai.Multiplayer.Dvs
         internal const string Build = "8c4539042a741d9933ae6f5d4f8ff570036bc3c0ffce3d6a3e22fd46dc8061f0";
         internal const string Policy = "score-xp-roster-v1-8-of-10";
         internal const string LinkedPilot = "pilot-linked-v1-8-of-10";
+        internal const string TimedPilot = "pilot-linked-timed-v1-8-of-10";
+        internal static bool IsLinkedPilot(string policy) => policy == LinkedPilot || policy == TimedPilot;
         public string simulation, build, initial, policy;
         public int protocol, version, ticks, interval;
         public long revision;
 
         internal void Check(long expected)
         {
-            if (simulation != "sample.score" || build != Build || initial != "BwAAAA==" || policy != (expected == 0 ? LinkedPilot : Policy) ||
+            if (simulation != "sample.score" || build != Build || initial != "BwAAAA==" || (expected == 0 ? !IsLinkedPilot(policy) : policy != Policy) ||
                 protocol != 1 || version != 1 || ticks != 5 || interval != 2 || revision != expected || revision < 0)
                 throw new InvalidDataException("Unsupported score profile or stale verification revision.");
         }
@@ -122,10 +124,18 @@ namespace Michitai.Multiplayer.Dvs
             return Open(id, capture, revision);
         }
 
-        public async Task<DvsMatch> CreateLinkedPilotAsync(Guid matchId, int[] roster, CancellationToken ct = default)
+        public Task<DvsMatch> CreateLinkedPilotAsync(Guid matchId, int[] roster, CancellationToken ct = default) =>
+            CreatePilotAsync(matchId, roster, false, ct);
+
+        public Task<DvsMatch> CreateTimedPilotAsync(Guid matchId, int[] roster, CancellationToken ct = default) =>
+            CreatePilotAsync(matchId, roster, true, ct);
+
+        async Task<DvsMatch> CreatePilotAsync(Guid matchId, int[] roster, bool timed, CancellationToken ct)
         {
             string id = matchId.ToString("D");
-            var capture = await Post<Capture>(new PilotCreateRequest { action = "create", match = id, roster = roster }, ct);
+            var capture = await Post<Capture>(new PilotCreateRequest { action = "create", match = id, roster = roster, timed_trial = timed }, ct);
+            if (capture.profile?.policy != (timed ? Profile.TimedPilot : Profile.LinkedPilot))
+                throw new InvalidDataException("Coordinator did not select the requested pilot policy.");
             return Open(id, capture, 0);
         }
 
