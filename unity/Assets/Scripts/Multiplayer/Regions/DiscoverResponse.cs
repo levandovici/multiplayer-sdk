@@ -22,8 +22,66 @@ namespace Michitai.Multiplayer.Regions
         public string? suggested_region;
     }
 
+
+    /// <summary>Internal bounded declarative capability normalization.</summary>
+    internal static class DiscoveryCapabilities
+    {
+        public static List<string> Normalize(IEnumerable<string>? capabilities)
+        {
+            var source = capabilities ?? new[] { "discovery_v2" };
+            var normalized = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var examined = 0;
+            foreach (var raw in source)
+            {
+                if (examined++ >= 16) break;
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                var capability = raw.Trim().ToLowerInvariant();
+                if (capability.Length > 40 || !capability.All(IsValidCapabilityChar) || !seen.Add(capability)) continue;
+                normalized.Add(capability);
+            }
+            return normalized;
+        }
+
+        private static bool IsValidCapabilityChar(char ch)
+            => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
+    }
+
     /// <summary>
-    /// Result of discover.php?api_key=… — the node a game is pinned to.
+    /// One typed discovery-v2 route candidate. Compatibility mode emits only
+    /// the pinned home; numbered workers are never client destinations.
+    /// </summary>
+    [System.Serializable]
+    public class RouteCandidate
+    {
+        public string type = string.Empty;
+        public string region = string.Empty;
+        public string server = string.Empty;
+        public string api_url = string.Empty;
+        public RealtimeEndpoint? realtime;
+        public bool eligible;
+        public string reason = string.Empty;
+    }
+
+    /// <summary>
+    /// Additive discovery-v2 routing decision. JsonUtility cannot distinguish
+    /// JSON null for nullable numbers, so allocation_revision is deliberately
+    /// omitted rather than exposing a misleading zero.
+    /// </summary>
+    [System.Serializable]
+    public class RoutingDecision
+    {
+        public int version;
+        public int project_id;
+        public string expires_at = string.Empty;
+        public string mode = string.Empty;
+        public RouteCandidate? primary;
+        public List<RouteCandidate> candidates = new();
+        public List<string> capabilities = new();
+    }
+
+    /// <summary>
+    /// Result of POST discover.php with X-Api-Token — the node a game is pinned to.
     /// Field names mirror the JSON wire format for JsonUtility.
     /// </summary>
     [System.Serializable]
@@ -34,5 +92,17 @@ namespace Michitai.Multiplayer.Regions
 
         /// <summary>The pinned node (api_url + realtime endpoint); null when unavailable.</summary>
         public ServiceNode? node;
+
+        /// <summary>Additive typed routing; null on legacy/regional responses.</summary>
+        public RoutingDecision? routing;
+
+        /// <summary>Normalized server-echoed declarative route capabilities.</summary>
+        public List<string> Capabilities => routing != null
+            ? DiscoveryCapabilities.Normalize(routing.capabilities)
+            : new List<string>();
+
+        /// <summary>Whether the central authority enabled a route capability.</summary>
+        public bool SupportsRouteCapability(string capability)
+            => !string.IsNullOrWhiteSpace(capability) && Capabilities.Contains(capability.Trim().ToLowerInvariant());
     }
 }
