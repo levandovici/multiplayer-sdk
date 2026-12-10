@@ -3,49 +3,47 @@ package com.michitai.multiplayer.regions;
 import com.michitai.multiplayer.Client;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-/**
- * Region discovery &amp; game resolution.
- *
- * {@link #discover} returns every enabled service node plus the server's geo
- * guess. A game is pinned to exactly one node — chosen when the API key is
- * created; {@link #resolveGame} asks the directory which node hosts a game.
- * Player accounts live on that node only and never roam — pin the client's
- * baseUrl to it.
- */
+/** Region discovery and game resolution. */
 public class Regions {
     private Regions() {
     }
 
-    /**
-     * Fetch the enabled service-node directory.
-     *
-     * @param client The API client instance.
-     * @return Node list plus the server's suggested_region hint.
-     * @throws IOException if the request fails.
-     */
+    /** Fetch the enabled service-node directory. */
     public static DiscoverResponse discover(Client client) throws IOException {
         return client.get(client.url(Endpoints.DISCOVER), DiscoverResponse.class);
     }
 
     /**
-     * Resolve which node hosts a game.
-     *
-     * Point every subsequent REST and realtime call at the returned node's
-     * apiUrl: the game's players, rooms and leaderboards exist only there,
-     * and other nodes answer 421 with a home_api_url hint for the same
-     * resolution.
-     *
-     * @param client The API client instance (queries the directory — use the central base URL).
-     * @param apiKey The game's public api_key.
-     * @return Region code plus the pinned node.
-     * @throws IOException if the request fails.
+     * Resolve which node hosts a game. The game key travels only in the
+     * client-managed X-Api-Token header, never in a URL.
      */
     public static GameNodeResponse resolveGame(Client client, String apiKey) throws IOException {
-        // The client attaches X-Api-Token on every request — POST with no
-        // query string; the key never travels in a URL.
+        // Preserve the legacy scalar request body unless typed routing is explicit.
         return client.post(client.url(Endpoints.DISCOVER), apiKey, GameNodeResponse.class);
+    }
+
+    /**
+     * Resolve with explicit route negotiation. Pass version 2 for additive
+     * typed routing and declarative capability detection.
+     */
+    public static GameNodeResponse resolveGame(Client client, String apiKey, int routeVersion,
+                                               List<String> capabilities) throws IOException {
+        Object body = apiKey;
+        if (routeVersion == 2) {
+            Map<String, Object> request = new LinkedHashMap<>();
+            request.put("route_version", 2);
+            request.put("capabilities", DiscoveryCapabilities.normalize(capabilities));
+            body = request;
+        }
+        return client.post(client.url(Endpoints.DISCOVER), body, GameNodeResponse.class);
+    }
+
+    /** Resolve with explicit route negotiation using default capabilities. */
+    public static GameNodeResponse resolveGame(Client client, String apiKey, int routeVersion) throws IOException {
+        return resolveGame(client, apiKey, routeVersion, null);
     }
 }

@@ -16,6 +16,8 @@ import com.michitai.multiplayer.players.EBanTime;
 import com.michitai.multiplayer.players.PlayerBanResponse;
 import com.michitai.multiplayer.players.PlayerRegisterResponse;
 import com.michitai.multiplayer.players.Players;
+import com.michitai.multiplayer.regions.GameNodeResponse;
+import com.michitai.multiplayer.regions.Regions;
 import com.michitai.multiplayer.rooms.actions.ActionInfo;
 import com.michitai.multiplayer.rooms.actions.ActionPendingResponse;
 import com.michitai.multiplayer.rooms.actions.ActionPollResponse;
@@ -37,6 +39,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -453,6 +456,47 @@ public class SdkTests {
 
     // ====================== Main ======================
 
+
+    private static void testResolveGameDiscoveryV2(MockApi api, Client client) throws IOException {
+        System.out.println("[TEST] discovery v2 resolution");
+
+        api.when("discover.php",
+            "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}}");
+        GameNodeResponse legacy = Regions.resolveGame(client, "PUB");
+        RecordedRequest rec = api.lastRequest("discover.php");
+        eq("POST", rec.method, "legacy resolve uses POST");
+        eq("PUB", rec.headers.get("x-api-token"), "legacy resolve sends key in header");
+        eq("PUB", parse(rec.body).asText(), "legacy resolve preserves scalar body");
+        check(legacy.getRouting() == null, "legacy resolve has no routing object");
+        check(!legacy.supportsRouteCapability("discovery_v2"), "legacy resolve has no echoed capabilities");
+
+        api.when("discover.php",
+            "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}," +
+            "\"routing\":{\"version\":2,\"project_id\":42,\"allocation_revision\":7,\"expires_at\":\"2026-12-09T21:00:00Z\",\"mode\":\"compatibility\"," +
+            "\"primary\":{\"type\":\"home\",\"region\":\"eu\",\"api_url\":\"https://eu.example/api\",\"realtime\":null,\"eligible\":true,\"reason\":\"compatibility_home\"}," +
+            "\"candidates\":[{\"type\":\"home\",\"region\":\"eu\",\"api_url\":\"https://eu.example/api\",\"realtime\":null,\"eligible\":true,\"reason\":\"compatibility_home\"}]," +
+            "\"capabilities\":[\"discovery_v2\"]}}");
+        GameNodeResponse resolved = Regions.resolveGame(client, "PUB", 2,
+            List.of("TYPED_ERRORS", "discovery_v2", "discovery_v2", "bad chars"));
+        JsonNode body = parse(api.lastRequest("discover.php").body);
+        eq(2, body.get("route_version").asInt(), "v2 resolve sends route_version");
+        eq("typed_errors", body.get("capabilities").get(0).asText(), "v2 capabilities normalized");
+        eq("discovery_v2", body.get("capabilities").get(1).asText(), "v2 capabilities deduplicated");
+        eq(2, body.get("capabilities").size(), "v2 invalid capability omitted");
+        eq(42, resolved.getRouting().getProjectId(), "v2 routing project id typed");
+        eq(Integer.valueOf(7), resolved.getRouting().getAllocationRevision(), "v2 allocation revision typed");
+        eq("compatibility", resolved.getRouting().getMode(), "v2 routing mode typed");
+        eq("home", resolved.getRouting().getPrimary().getType(), "v2 primary candidate typed");
+        eq("compatibility_home", resolved.getRouting().getCandidates().get(0).getReason(), "v2 candidate reason typed");
+        check(resolved.supportsRouteCapability("DISCOVERY_V2"), "capability helper case-insensitive");
+        check(!resolved.supportsRouteCapability("typed_errors"), "unsupported echo not enabled");
+
+        Regions.resolveGame(client, "PUB", 2);
+        body = parse(api.lastRequest("discover.php").body);
+        eq("discovery_v2", body.get("capabilities").get(0).asText(), "v2 default capability declared");
+        eq(1, body.get("capabilities").size(), "v2 default capability count");
+    }
+
     public static void main(String[] args) throws Exception {
         MockApi api = new MockApi();
         Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
@@ -472,6 +516,7 @@ public class SdkTests {
             testLocalTextFilter();
             testErrorResponse(api, client);
             testErrorConverter();
+            testResolveGameDiscoveryV2(api, client);
         } finally {
             api.stop();
         }
