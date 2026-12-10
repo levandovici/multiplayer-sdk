@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <stdexcept>
 
 namespace michitai {
 namespace multiplayer {
@@ -18,6 +19,7 @@ namespace regions {
 
 namespace Endpoints {
     constexpr const char* Discover = "discover.php";
+    constexpr const char* Route = "route.php";
 }
 
 namespace detail {
@@ -46,6 +48,11 @@ namespace detail {
         return !value.empty() && value.length() <= 40 && std::all_of(value.begin(), value.end(), [](unsigned char ch) {
             return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
         });
+    }
+
+    inline const std::vector<std::string>& defaultCapabilities() {
+        static const std::vector<std::string> capabilities{"discovery_v2", "route_refresh"};
+        return capabilities;
     }
 
     /// Bounded declarative capability normalization: scans at most the first
@@ -232,6 +239,50 @@ struct GameNodeResponse : public ApiResponse {
     }
 };
 
+/// Server acknowledgement for a presented allocation generation.
+struct RouteRefresh {
+    std::int64_t presented_allocation_revision = 0;
+    std::string status;
+
+    static RouteRefresh fromJson(const nlohmann::json& j) {
+        RouteRefresh refresh;
+        if (j.contains("presented_allocation_revision") &&
+            (j["presented_allocation_revision"].is_number_integer() || j["presented_allocation_revision"].is_number_unsigned())) {
+            refresh.presented_allocation_revision = j["presented_allocation_revision"].get<std::int64_t>();
+        }
+        refresh.status = j.value("status", "");
+        return refresh;
+    }
+};
+
+/// Result of the central compatibility route refresh endpoint.
+struct RouteRefreshResponse : public ApiResponse {
+    std::optional<RoutingDecision> routing;
+    std::optional<RouteRefresh> refresh;
+    std::vector<std::string> capabilities;
+
+    static RouteRefreshResponse fromJson(const nlohmann::json& j) {
+        RouteRefreshResponse response;
+        response.success = j.value("success", false);
+        response.error = j.value("error", "");
+        if (j.contains("routing") && j["routing"].is_object()) {
+            response.routing = RoutingDecision::fromJson(j["routing"]);
+            response.capabilities = detail::normalizeCapabilities(response.routing->capabilities);
+        }
+        if (j.contains("refresh") && j["refresh"].is_object()) {
+            response.refresh = RouteRefresh::fromJson(j["refresh"]);
+        }
+        return response;
+    }
+
+    /// Whether the central authority enabled a route capability.
+    bool supportsRouteCapability(const std::string& capability) const {
+        const std::string normalized = detail::normalizeCapabilityName(capability);
+        return !normalized.empty() &&
+            std::find(capabilities.begin(), capabilities.end(), normalized) != capabilities.end();
+    }
+};
+
 /// Normalized server-echoed route capabilities for declarative detection.
 inline std::vector<std::string> resolutionCapabilities(const GameNodeResponse& response) {
     return response.capabilities;
@@ -282,7 +333,7 @@ public:
     ///        the central base URL)
     /// @param apiKey The game's public api_key
     /// @param routeVersion Route protocol version; 2 enables discovery-v2
-    /// @param capabilities Optional declarative capabilities (default discovery_v2)
+    /// @param capabilities Optional declarative capabilities (default discovery_v2 + route_refresh)
     /// @return Region code plus the pinned node and any typed routing decision
     static GameNodeResponse resolveGame(Client& client, const std::string& apiKey, int routeVersion,
         const std::optional<std::vector<std::string>>& capabilities = std::nullopt) {
@@ -291,10 +342,32 @@ public:
             body = nlohmann::json{
                 {"route_version", 2},
                 {"capabilities", detail::normalizeCapabilities(
-                    capabilities.value_or(std::vector<std::string>{"discovery_v2"}))},
+                    capabilities.value_or(detail::defaultCapabilities()))},
             };
         }
         return client.post<GameNodeResponse>(client.url(Endpoints::Discover), body);
+    }
+
+    /// Refresh a discovery-v2 compatibility route generation.
+    /// @param client The API client instance (queries the central authority)
+    /// @param apiKey The game's public api_key
+    /// @param allocationRevision Route generation presented by the client
+    /// @param capabilities Optional declarative capabilities (default discovery_v2 + route_refresh)
+    /// @return Current compatibility routing plus refresh status
+    static RouteRefreshResponse refreshRoute(Client& client, const std::string& apiKey, std::int64_t allocationRevision,
+        const std::optional<std::vector<std::string>>& capabilities = std::nullopt) {
+        if (apiKey.empty()) {
+            throw std::invalid_argument("apiKey is required");
+        }
+        if (allocationRevision < 0) {
+            throw std::invalid_argument("allocationRevision must be non-negative");
+        }
+        nlohmann::json body{
+            {"route_version", 2},
+            {"allocation_revision", allocationRevision},
+            {"capabilities", detail::normalizeCapabilities(capabilities.value_or(detail::defaultCapabilities()))},
+        };
+        return client.post<RouteRefreshResponse>(client.url(Endpoints::Route), body);
     }
 };
 
