@@ -65,6 +65,63 @@ namespace Michitai.Multiplayer
             return $"{_baseUrl}{endpoint}?format={format}{(normalized.Length > 0 ? "&" + normalized : "")}";
         }
 
+        private static string SerializeBody(object body)
+        {
+            if (body is string scalar)
+            {
+                return SerializeJsonString(scalar);
+            }
+            return JsonUtility.ToJson(body);
+        }
+
+        private static string SerializeJsonString(string value)
+        {
+            const char backslash = (char)92;
+            var json = new StringBuilder(value.Length + 2);
+            json.Append('"');
+            foreach (var ch in value)
+            {
+                if (ch == '"')
+                {
+                    json.Append(backslash).Append('"');
+                }
+                else if (ch == backslash)
+                {
+                    json.Append(backslash).Append(backslash);
+                }
+                else if (ch == (char)8)
+                {
+                    json.Append(backslash).Append('b');
+                }
+                else if (ch == (char)12)
+                {
+                    json.Append(backslash).Append('f');
+                }
+                else if (ch == (char)10)
+                {
+                    json.Append(backslash).Append('n');
+                }
+                else if (ch == (char)13)
+                {
+                    json.Append(backslash).Append('r');
+                }
+                else if (ch == (char)9)
+                {
+                    json.Append(backslash).Append('t');
+                }
+                else if (ch < ' ')
+                {
+                    json.Append(backslash).Append('u').Append(((int)ch).ToString("x4"));
+                }
+                else
+                {
+                    json.Append(ch);
+                }
+            }
+            json.Append('"');
+            return json.ToString();
+        }
+
         /// <summary>
         /// Sends an HTTP request to the API and deserializes the response using JsonUtility.
         /// </summary>
@@ -97,7 +154,7 @@ namespace Michitai.Multiplayer
 
             if (body != null)
             {
-                string jsonBody = JsonUtility.ToJson(body);
+                string jsonBody = SerializeBody(body);
                 req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
             }
 

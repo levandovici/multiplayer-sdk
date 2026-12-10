@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 using Michitai.Multiplayer.Errors;
 using System;
@@ -28,7 +28,7 @@ namespace Michitai.Multiplayer.Regions
     {
         public static List<string> Normalize(IEnumerable<string>? capabilities)
         {
-            var source = capabilities ?? new[] { "discovery_v2" };
+            var source = capabilities ?? new[] { "discovery_v2", "route_refresh" };
             var normalized = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var examined = 0;
@@ -93,13 +93,37 @@ namespace Michitai.Multiplayer.Regions
         /// <summary>The pinned node (api_url + realtime endpoint); null when unavailable.</summary>
         public ServiceNode? node;
 
-        /// <summary>Additive typed routing; null on legacy/regional responses.</summary>
+        /// <summary>Additive typed routing; legacy/regional responses omit it. JsonUtility may materialize omitted objects as an empty version=0 shell.</summary>
         public RoutingDecision? routing;
 
         /// <summary>Normalized server-echoed declarative route capabilities.</summary>
         public List<string> Capabilities => routing != null
             ? DiscoveryCapabilities.Normalize(routing.capabilities)
             : new List<string>();
+
+        /// <summary>Whether the central authority enabled a route capability.</summary>
+        public bool SupportsRouteCapability(string capability)
+            => !string.IsNullOrWhiteSpace(capability) && Capabilities.Contains(capability.Trim().ToLowerInvariant());
+    }
+
+
+    /// <summary>Server acknowledgement for a presented allocation generation.</summary>
+    [System.Serializable]
+    public class RouteRefresh
+    {
+        public int presented_allocation_revision;
+        public string status = string.Empty;
+    }
+
+    /// <summary>Result of the central compatibility route refresh endpoint.</summary>
+    [System.Serializable]
+    public class RouteRefreshResponse : ApiResponse<ECommonError>
+    {
+        public RoutingDecision? routing;
+        public RouteRefresh? refresh;
+
+        /// <summary>Server-echoed declarative route capabilities.</summary>
+        public List<string> Capabilities => routing?.capabilities ?? new List<string>();
 
         /// <summary>Whether the central authority enabled a route capability.</summary>
         public bool SupportsRouteCapability(string capability)
