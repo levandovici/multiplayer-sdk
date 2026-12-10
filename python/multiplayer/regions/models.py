@@ -41,10 +41,38 @@ class DiscoverResponse(ApiResponse):
 
 
 @dataclass
+class RouteCandidate:
+    """One typed routing candidate. Compatibility mode emits only the home."""
+
+    type: str = ""
+    region: str = ""
+    api_url: Optional[str] = None
+    realtime: Optional[RealtimeEndpoint] = None
+    eligible: bool = False
+    reason: str = ""
+
+
+@dataclass
+class RoutingDecision:
+    """Additive discovery-v2 typed routing decision."""
+
+    version: int = 0
+    project_id: int = 0
+    allocation_revision: Optional[int] = None
+    expires_at: str = ""
+    mode: str = ""
+    primary: Optional[RouteCandidate] = None
+    candidates: List[RouteCandidate] = field(default_factory=list)
+    capabilities: List[str] = field(default_factory=list)
+
+
+@dataclass
 class GameNodeResponse(ApiResponse):
-    """Result of ``discover.php?api_key=…`` — the node a game is pinned to."""
+    """Result of ``POST discover.php`` with ``X-Api-Token`` — the node a game is pinned to."""
 
     error_enum: ClassVar[Type[enum.Enum]] = CommonError
 
     region: Optional[str] = None
     node: Optional[ServiceNode] = None
+    routing: Optional[RoutingDecision] = None
+    capabilities: List[str] = field(default_factory=list)

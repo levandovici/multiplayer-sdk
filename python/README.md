@@ -35,6 +35,22 @@ client.rooms.heartbeat(player_token)
 # Matchmaking, leaderboard, time, game data — see Game.py
 ```
 
+## Regions and discovery v2
+
+`client.regions.resolve_game(api_key)` preserves the legacy scalar-body POST
+contract. Pass `route_version=2` to opt into additive typed routing; the result
+exposes `routing` plus normalized server-echoed `capabilities`. Use
+`supports_route_capability()` rather than version sniffing. Compatibility mode
+still routes only to the pinned legacy home.
+
+```python
+from multiplayer import supports_route_capability
+
+resolution = client.regions.resolve_game(api_key, route_version=2)
+if supports_route_capability(resolution, "discovery_v2"):
+    print(resolution.routing.primary, resolution.routing.expires_at)
+```
+
 ## API surface
 
 | Service | Access | Covers |
