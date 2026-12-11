@@ -42,5 +42,22 @@ namespace Michitai.Multiplayer.Regions
             }
             return client.Send<GameNodeResponse>(HttpMethod.Post, client.Url(Endpoints.Discover), body, ct);
         }
+
+        /// <summary>Refresh a discovery-v2 compatibility route generation.</summary>
+        public static Task<RouteRefreshResponse> RefreshRoute(Client client, string apiKey, int allocationRevision,
+            IEnumerable<string>? capabilities = null, CancellationToken ct = default)
+        {
+            if (allocationRevision < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(allocationRevision));
+            }
+            var body = new Dictionary<string, object>
+            {
+                ["route_version"] = 2,
+                ["allocation_revision"] = allocationRevision,
+                ["capabilities"] = DiscoveryCapabilities.Normalize(capabilities),
+            };
+            return client.Send<RouteRefreshResponse>(HttpMethod.Post, client.Url(Endpoints.Route), body, ct);
+        }
     }
 }

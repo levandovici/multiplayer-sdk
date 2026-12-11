@@ -11,7 +11,7 @@ namespace Michitai.Multiplayer.Regions
     {
         public static List<string> Normalize(IEnumerable<string>? capabilities)
         {
-            var source = capabilities ?? new[] { "discovery_v2" };
+            var source = capabilities ?? new[] { "discovery_v2", "route_refresh" };
             var normalized = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var examined = 0;

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace Michitai.Multiplayer.Regions
@@ -72,5 +73,24 @@ namespace Michitai.Multiplayer.Regions
         /// <summary>Whether the central authority enabled a route capability.</summary>
         public bool SupportsRouteCapability(string capability)
             => !string.IsNullOrWhiteSpace(capability) && Capabilities.Contains(capability.Trim().ToLowerInvariant());
+    }
+
+
+    /// <summary>Result of the central compatibility route refresh endpoint.</summary>
+    public class RouteRefreshResponse : ApiResponse<ECommonError>
+    {
+        /// <summary>Raw typed routing object; null when unavailable.</summary>
+        public JsonElement? Routing { get; set; }
+
+        /// <summary>Refresh status for the presented allocation generation.</summary>
+        public JsonElement? Refresh { get; set; }
+
+        /// <summary>Server-echoed declarative route capabilities.</summary>
+        public List<string> Capabilities => Routing is JsonElement r && r.TryGetProperty("capabilities", out var caps) && caps.ValueKind == JsonValueKind.Array
+            ? caps.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString() ?? "").Where(c => c != "").ToList()
+            : new List<string>();
+
+        /// <summary>Whether the central authority enabled a route capability.</summary>
+        public bool SupportsRouteCapability(string capability) => Capabilities.Contains((capability ?? "").Trim().ToLowerInvariant());
     }
 }

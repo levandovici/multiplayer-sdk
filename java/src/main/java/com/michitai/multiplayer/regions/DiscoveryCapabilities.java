@@ -12,7 +12,7 @@ final class DiscoveryCapabilities {
     }
 
     static List<String> normalize(List<String> capabilities) {
-        List<String> source = capabilities != null ? capabilities : List.of("discovery_v2");
+        List<String> source = capabilities != null ? capabilities : List.of("discovery_v2", "route_refresh");
         Set<String> seen = new LinkedHashSet<>();
         int examined = 0;
         for (String raw : source) {

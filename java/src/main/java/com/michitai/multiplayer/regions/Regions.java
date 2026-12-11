@@ -46,4 +46,22 @@ public class Regions {
     public static GameNodeResponse resolveGame(Client client, String apiKey, int routeVersion) throws IOException {
         return resolveGame(client, apiKey, routeVersion, null);
     }
+
+    /** Refresh a discovery-v2 compatibility route generation. */
+    public static RouteRefreshResponse refreshRoute(Client client, String apiKey, int allocationRevision,
+                                                    List<String> capabilities) throws IOException {
+        if (allocationRevision < 0) {
+            throw new IllegalArgumentException("allocationRevision must be non-negative");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("route_version", 2);
+        body.put("allocation_revision", allocationRevision);
+        body.put("capabilities", DiscoveryCapabilities.normalize(capabilities));
+        return client.post(client.url(Endpoints.ROUTE), body, RouteRefreshResponse.class);
+    }
+
+    /** Refresh with the default declarative capability set. */
+    public static RouteRefreshResponse refreshRoute(Client client, String apiKey, int allocationRevision) throws IOException {
+        return refreshRoute(client, apiKey, allocationRevision, null);
+    }
 }

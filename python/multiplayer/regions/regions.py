@@ -14,10 +14,11 @@ from typing import Iterable, List, Optional
 from urllib.parse import quote
 
 from ..client import Client
-from .models import DiscoverResponse, GameNodeResponse
+from .models import DiscoverResponse, GameNodeResponse, RouteRefreshResponse
 
 DISCOVER = "discover.php"
-DISCOVERY_V2_CAPABILITIES = ("discovery_v2",)
+ROUTE = "route.php"
+DISCOVERY_V2_CAPABILITIES = ("discovery_v2", "route_refresh")
 
 
 def normalize_capabilities(capabilities: Iterable[str]) -> List[str]:
@@ -88,6 +89,32 @@ class Regions:
                 ),
             }
         response = self._client.send("POST", self._client.url(DISCOVER), body, GameNodeResponse)
+        if response.routing is not None:
+            response.capabilities = normalize_capabilities(response.routing.capabilities)
+        return response
+
+
+    def refresh_route(
+        self,
+        api_key: str,
+        *,
+        allocation_revision: Optional[int] = None,
+        routing: Optional[object] = None,
+        capabilities: Optional[Iterable[str]] = None,
+    ) -> RouteRefreshResponse:
+        """Refresh a discovery-v2 compatibility route generation."""
+        if allocation_revision is None:
+            allocation_revision = getattr(routing, "allocation_revision", None)
+        if not isinstance(allocation_revision, int) or allocation_revision < 0:
+            raise ValueError("allocation_revision is required")
+        body = {
+            "route_version": 2,
+            "allocation_revision": allocation_revision,
+            "capabilities": normalize_capabilities(
+                capabilities if capabilities is not None else DISCOVERY_V2_CAPABILITIES
+            ),
+        }
+        response = self._client.send("POST", self._client.url(ROUTE), body, RouteRefreshResponse)
         if response.routing is not None:
             response.capabilities = normalize_capabilities(response.routing.capabilities)
         return response

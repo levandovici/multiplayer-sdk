@@ -76,3 +76,21 @@ class GameNodeResponse(ApiResponse):
     node: Optional[ServiceNode] = None
     routing: Optional[RoutingDecision] = None
     capabilities: List[str] = field(default_factory=list)
+
+@dataclass
+class RouteRefresh:
+    """Server acknowledgement for a presented allocation generation."""
+
+    presented_allocation_revision: int = 0
+    status: str = ""
+
+
+@dataclass
+class RouteRefreshResponse(ApiResponse):
+    """Result of the central compatibility route refresh resolver."""
+
+    error_enum: ClassVar[Type[enum.Enum]] = CommonError
+
+    routing: Optional[RoutingDecision] = None
+    refresh: Optional[RouteRefresh] = None
+    capabilities: List[str] = field(default_factory=list)

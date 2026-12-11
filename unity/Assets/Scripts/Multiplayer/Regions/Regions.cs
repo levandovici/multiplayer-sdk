@@ -33,6 +33,14 @@ namespace Michitai.Multiplayer.Regions
             public List<string> capabilities = new();
         }
 
+        [System.Serializable]
+        private class RouteRefreshRequest
+        {
+            public int route_version = 2;
+            public int allocation_revision;
+            public List<string> capabilities = new();
+        }
+
         /// <summary>
         /// Resolve with explicit route negotiation. Pass version 2 for additive
         /// typed routing and declarative capability detection.
@@ -46,6 +54,22 @@ namespace Michitai.Multiplayer.Regions
                 body = new DiscoveryV2Request { capabilities = DiscoveryCapabilities.Normalize(capabilities) };
             }
             return client.Send<GameNodeResponse>(HttpMethod.Post, client.Url(Endpoints.Discover), body, ct);
+        }
+
+        /// <summary>Refresh a discovery-v2 compatibility route generation.</summary>
+        public static Task<RouteRefreshResponse> RefreshRoute(Client client, string apiKey, int allocationRevision,
+            IEnumerable<string>? capabilities = null, CancellationToken ct = default)
+        {
+            if (allocationRevision < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(allocationRevision));
+            }
+            var body = new RouteRefreshRequest
+            {
+                allocation_revision = allocationRevision,
+                capabilities = DiscoveryCapabilities.Normalize(capabilities),
+            };
+            return client.Send<RouteRefreshResponse>(HttpMethod.Post, client.Url(Endpoints.Route), body, ct);
         }
     }
 }

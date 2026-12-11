@@ -83,9 +83,32 @@ class RegionsTest(unittest.TestCase):
         client = Client("KEY", session=session)
         result = client.regions.resolve_game("KEY", route_version=2)
 
-        self.assertEqual(session.calls[0]["json"], {"route_version": 2, "capabilities": ["discovery_v2"]})
+        self.assertEqual(session.calls[0]["json"], {"route_version": 2, "capabilities": ["discovery_v2", "route_refresh"]})
         self.assertIsNone(result.routing)
         self.assertEqual(result.capabilities, [])
+
+    def test_refresh_route_posts_generation_and_parses_status(self):
+        routing = {
+            "version": 2,
+            "project_id": 42,
+            "allocation_revision": 7,
+            "expires_at": "2026-12-09T21:00:00Z",
+            "mode": "compatibility",
+            "primary": {"type": "home", "region": "eu", "api_url": "https://eu.example/api", "realtime": None, "eligible": True},
+            "candidates": [],
+            "capabilities": ["discovery_v2", "route_refresh"],
+        }
+        data = payload(routing)
+        data["refresh"] = {"presented_allocation_revision": 7, "status": "current"}
+        session = FakeSession(data)
+        client = Client("KEY", session=session)
+        result = client.regions.refresh_route("KEY", allocation_revision=7)
+
+        self.assertTrue(session.calls[0]["url"].endswith("/route.php"))
+        self.assertEqual(session.calls[0]["json"]["allocation_revision"], 7)
+        self.assertEqual(session.calls[0]["json"]["capabilities"], ["discovery_v2", "route_refresh"])
+        self.assertEqual(result.refresh.status, "current")
+        self.assertEqual(result.capabilities, ["discovery_v2", "route_refresh"])
 
 
 if __name__ == "__main__":

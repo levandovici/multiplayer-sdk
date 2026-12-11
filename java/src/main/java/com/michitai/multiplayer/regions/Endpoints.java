@@ -8,4 +8,5 @@ final class Endpoints {
     }
 
     static final String DISCOVER = "discover.php";
+    static final String ROUTE = "route.php";
 }
