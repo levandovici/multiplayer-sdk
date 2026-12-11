@@ -3,6 +3,7 @@ package com.michitai.multiplayer.matchmaking;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.michitai.multiplayer.ApiResponse;
 import com.michitai.multiplayer.Client;
+import com.michitai.multiplayer.OperationIdRequest;
 import com.michitai.multiplayer.SuccessResponse;
 
 import java.io.IOException;
@@ -65,12 +66,41 @@ public class Matchmaking {
     public static MatchmakingCreateResponse createMatchmakingLobby(Client client, String playerToken, String matchmakingName,
             int maxPlayers, boolean strictFull, boolean joinByRequests, boolean hostSwitch, boolean canLeaveRoom,
             boolean realtimeRoom, String password, Object playerData, Object rules) throws IOException {
+        return createMatchmakingLobby(client, playerToken, matchmakingName, maxPlayers, strictFull, joinByRequests,
+            hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules, null);
+    }
+
+    /**
+     * Creates a matchmaking lobby with an explicit exactly-once operation ID.
+     * A fresh random ID is generated when {@code operationId} is null; pass a
+     * stable value to retry the same logical creation across timeouts or
+     * restarts — the replay returns the original lobby instead of a duplicate.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param matchmakingName Display name for the lobby.
+     * @param maxPlayers Maximum number of players.
+     * @param strictFull Whether the lobby requires exactly maxPlayers to start.
+     * @param joinByRequests Whether joining requires host approval.
+     * @param hostSwitch Whether host migration is enabled.
+     * @param canLeaveRoom Whether players can leave freely.
+     * @param realtimeRoom Whether the started room uses the realtime service.
+     * @param password Optional lobby password.
+     * @param playerData Optional player data for the host.
+     * @param rules Optional lobby rules.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the matchmaking lobby ID.
+     * @throws IOException if the request fails.
+     */
+    public static MatchmakingCreateResponse createMatchmakingLobby(Client client, String playerToken, String matchmakingName,
+            int maxPlayers, boolean strictFull, boolean joinByRequests, boolean hostSwitch, boolean canLeaveRoom,
+            boolean realtimeRoom, String password, Object playerData, Object rules, String operationId) throws IOException {
         String playerDataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         String rulesJson = rules != null ? objectMapper.writeValueAsString(rules) : null;
         
         MatchmakingCreateRequest request = new MatchmakingCreateRequest(
-            matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, 
-            realtimeRoom, password, playerDataJson, rulesJson);
+            matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom,
+            realtimeRoom, password, playerDataJson, rulesJson, operationId);
         
         return client.send("POST",client.url(Endpoints.MATCHMAKING_CREATE), request, MatchmakingCreateResponse.class, playerToken, false);
     }
@@ -149,10 +179,29 @@ public class Matchmaking {
      * @throws IOException if the request fails.
      */
     public static MatchmakingDirectJoinResponse joinMatchmakingDirectly(Client client, String playerToken, String matchmakingId, String password, Object playerData, String joinToken) throws IOException {
+        return joinMatchmakingDirectly(client, playerToken, matchmakingId, password, playerData, joinToken, null);
+    }
+
+    /**
+     * Joins a matchmaking lobby directly with an explicit exactly-once
+     * operation ID. A fresh random ID is generated when {@code operationId}
+     * is null; pass a stable value to retry the same logical join across
+     * timeouts or restarts — the replay returns the original outcome.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param matchmakingId The lobby ID to join.
+     * @param password Optional lobby password.
+     * @param playerData Optional player data.
+     * @param joinToken Optional invite join token — bypasses the password.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response confirming the join.
+     * @throws IOException if the request fails.
+     */
+    public static MatchmakingDirectJoinResponse joinMatchmakingDirectly(Client client, String playerToken, String matchmakingId, String password, Object playerData, String joinToken, String operationId) throws IOException {
         String playerDataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         String endpoint = String.format(Endpoints.MATCHMAKING_JOIN, matchmakingId);
-        MatchmakingJoinRequest request = (password != null || playerDataJson != null || joinToken != null) ?
-            new MatchmakingJoinRequest(password, playerDataJson, joinToken) : null;
+        MatchmakingJoinRequest request = new MatchmakingJoinRequest(password, playerDataJson, joinToken, operationId);
         return client.send("POST",client.url(endpoint), request, MatchmakingDirectJoinResponse.class, playerToken, false);
     }
 
@@ -228,7 +277,24 @@ public class Matchmaking {
      * @throws IOException if the request fails.
      */
     public static MatchmakingStartResponse startGameFromMatchmaking(Client client, String playerToken) throws IOException {
-        return client.send("POST",client.url(Endpoints.MATCHMAKING_START), null, MatchmakingStartResponse.class, playerToken, false);
+        return startGameFromMatchmaking(client, playerToken, null);
+    }
+
+    /**
+     * Starts the game from a matchmaking lobby with an explicit exactly-once
+     * operation ID. A fresh random ID is generated when {@code operationId}
+     * is null; pass a stable value to retry the same logical start across
+     * timeouts or restarts — the replay returns the original room instead of
+     * creating a duplicate.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the started room ID.
+     * @throws IOException if the request fails.
+     */
+    public static MatchmakingStartResponse startGameFromMatchmaking(Client client, String playerToken, String operationId) throws IOException {
+        return client.send("POST",client.url(Endpoints.MATCHMAKING_START), new OperationIdRequest(operationId), MatchmakingStartResponse.class, playerToken, false);
     }
 
     /**

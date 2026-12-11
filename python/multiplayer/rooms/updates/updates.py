@@ -7,6 +7,7 @@ from typing import Any, List, Optional, Type, TypeVar
 
 from ..._serialization import from_dict
 from ...client import Client
+from ...operations import resolve_operation_id
 from ..enums import RoomTargetPlayers
 from .models import PollUpdatesResponse, UpdatePlayersResponse
 
@@ -30,6 +31,7 @@ class Updates:
         data: Any = None,
         target_players: RoomTargetPlayers = RoomTargetPlayers.ALL,
         target_players_ids: Optional[List[int]] = None,
+        operation_id: Optional[str] = None,
     ) -> UpdatePlayersResponse:
         """Send an update to specific players in the room.
 
@@ -37,6 +39,10 @@ class Updates:
         :param data: The update payload.
         :param target_players: Which players to target.
         :param target_players_ids: Player IDs when targeting SPECIFIC.
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries and the server replays the committed send
+            instead of queueing a duplicate. A fresh random ID is generated
+            per call when omitted.
         """
         return self._client.send(
             "POST",
@@ -46,6 +52,7 @@ class Updates:
                 "target_players_ids": target_players_ids,
                 "type": type,
                 "data": data,
+                "operation_id": resolve_operation_id(operation_id),
             },
             UpdatePlayersResponse,
             player_token=player_token

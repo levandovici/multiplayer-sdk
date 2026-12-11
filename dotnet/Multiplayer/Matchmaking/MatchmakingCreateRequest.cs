@@ -36,6 +36,8 @@ namespace Michitai.Multiplayer.Matchmaking
         private TPlayerData? Player_data { get; set; }
         [JsonInclude]
         private TRules? Rules { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new MatchmakingCreateRequest.
@@ -52,7 +54,7 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="rules">Optional lobby rules to include.</param>
         public MatchmakingCreateRequest(string matchmakingName, int maxPlayers, bool strictFull,
             bool joinByRequests = false, bool hostSwitch = false, bool canLeaveRoom = false, bool realtimeRoom = false,
-            string? password = null, TPlayerData? playerData = null, TRules? rules = null)
+            string? password = null, TPlayerData? playerData = null, TRules? rules = null, string? operationId = null)
         {
             this.Matchmaking_name = matchmakingName;
             this.Max_players = maxPlayers;
@@ -64,6 +66,7 @@ namespace Michitai.Multiplayer.Matchmaking
             this.Password = password;
             this.Player_data = playerData;
             this.Rules = rules;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

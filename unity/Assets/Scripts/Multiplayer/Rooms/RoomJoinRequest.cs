@@ -27,6 +27,7 @@ namespace Michitai.Multiplayer.Rooms
         /// Invite join token — bypasses the room password.
         /// </summary>
         public string join_token;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new RoomJoinRequest.
@@ -34,11 +35,12 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="password">The password for the room.</param>
         /// <param name="playerData">Serialized JSON string of player data.</param>
         /// <param name="joinToken">Optional invite join token.</param>
-        public RoomJoinRequest(string password, string playerData, string joinToken = null)
+        public RoomJoinRequest(string password, string playerData, string joinToken = null, string operationId = null)
         {
             this.password = password;
             this.player_data_json = playerData;
             this.join_token = joinToken;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

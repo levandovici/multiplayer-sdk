@@ -27,7 +27,8 @@ public class Updates {
             request.getTargetPlayers(), 
             request.getType(), 
             dataJson, 
-            request.getTargetPlayersIds()
+            request.getTargetPlayersIds(),
+            request.getOperationId()
         );
         return client.send("POST",client.url(Endpoints.GAME_ROOM_UPDATES), updateRequest, UpdatePlayersResponse.class, playerToken, false);
     }

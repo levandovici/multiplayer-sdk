@@ -27,7 +27,8 @@ public class Actions {
             request.getTargetPlayers(), 
             request.getActionType(), 
             requestDataJson, 
-            request.getTargetPlayersIds()
+            request.getTargetPlayersIds(),
+            request.getOperationId()
         );
         return client.send("POST",client.url(Endpoints.GAME_ROOM_ACTIONS), submitRequest, ActionSubmitResponse.class, playerToken, false);
     }
@@ -103,7 +104,8 @@ public class Actions {
         String responseDataJson = request.getResponseData() != null ? objectMapper.writeValueAsString(request.getResponseData()) : null;
         ActionCompleteRequest completeRequest = new ActionCompleteRequest(
             request.getStatus().name().toLowerCase(), 
-            responseDataJson
+            responseDataJson,
+            request.getOperationId()
         );
         String endpoint = String.format(Endpoints.GAME_ROOM_ACTION_COMPLETE, actionId);
         return client.send("POST",client.url(endpoint), completeRequest, ActionCompleteResponse.class, playerToken, false);

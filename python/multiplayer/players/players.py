@@ -6,6 +6,7 @@ from typing import Any, Optional, Type, TypeVar
 
 from ..api_response import SuccessResponse
 from ..client import Client
+from ..operations import resolve_operation_id
 from .enums import BanTime
 from .models import (
     PlayerAuthResponse,
@@ -48,17 +49,23 @@ class Players:
         self,
         name: str,
         player_data: Any = None,
+        operation_id: Optional[str] = None,
     ) -> PlayerRegisterResponse:
         """Register a new player with the game.
 
         :param name: The player's display name.
         :param player_data: Optional initial player data (dict or dataclass).
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries of the same logical registration and the
+            server replays the committed outcome. 32-64 chars ``[A-Za-z0-9_-]``;
+            treat it as a replay capability and keep it out of logs. A fresh
+            random ID is generated per call when omitted.
         :returns: Response with ``player_id`` and ``private_key`` (player token).
         """
         return self._client.send(
             "POST",
             self._client.url(GAME_PLAYERS_REGISTER),
-            {"player_name": name, "player_data": player_data},
+            {"player_name": name, "player_data": player_data, "operation_id": resolve_operation_id(operation_id)},
             PlayerRegisterResponse,
         )
 
@@ -70,6 +77,7 @@ class Players:
         player_data: Any = None,
         player_token: Optional[str] = None,
         restore: bool = False,
+        operation_id: Optional[str] = None,
     ) -> PlayerRegisterResponse:
         """Register or log in a player via a Steam auth ticket.
 
@@ -107,6 +115,7 @@ class Players:
                 "player_name": name,
                 "player_data": player_data,
                 "restore": restore,
+                "operation_id": resolve_operation_id(operation_id),
             },
             PlayerRegisterResponse,
             player_token=player_token,
@@ -120,6 +129,7 @@ class Players:
         player_data: Any = None,
         player_token: Optional[str] = None,
         restore: bool = False,
+        operation_id: Optional[str] = None,
     ) -> PlayerRegisterResponse:
         """Register or log in a player via a Google Play server auth code.
 
@@ -158,6 +168,7 @@ class Players:
                 "player_name": name,
                 "player_data": player_data,
                 "restore": restore,
+                "operation_id": resolve_operation_id(operation_id),
             },
             PlayerRegisterResponse,
             player_token=player_token,

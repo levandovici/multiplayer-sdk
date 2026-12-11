@@ -32,9 +32,9 @@ namespace Michitai.Multiplayer.Matchmaking.Requests
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Task containing the matchmaking creation response.</returns>
         public static Task<MatchmakingCreateResponse> CreateMatchmakingLobbyAsync<TPlayerData, TRules>(Client client, string playerToken, string matchmakingName, int maxPlayers = 4, bool strictFull = false,
-            bool joinByRequests = false, bool hostSwitch = false, bool canLeaveRoom = false, bool realtimeRoom = false, string? password = null, TPlayerData? playerData = null, TRules? rules = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
+            bool joinByRequests = false, bool hostSwitch = false, bool canLeaveRoom = false, bool realtimeRoom = false, string? password = null, TPlayerData? playerData = null, TRules? rules = null, string? operationId = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
             => client.Send<MatchmakingCreateResponse>(HttpMethod.Post, client.Url(Endpoints.MatchmakingCreate),
-                new MatchmakingCreateRequest<TPlayerData, TRules>(matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules), ct, playerToken: playerToken);
+                new MatchmakingCreateRequest<TPlayerData, TRules>(matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Requests to join an existing matchmaking lobby.
@@ -47,9 +47,9 @@ namespace Michitai.Multiplayer.Matchmaking.Requests
         /// <param name="password">Optional password if the lobby is password-protected.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Task containing the join request response.</returns>
-        public static Task<MatchmakingJoinRequestResponse> RequestToJoinMatchmakingAsync<T>(Client client, string playerToken, string matchmakingId, T? playerData = null, string? password = null, CancellationToken ct = default) where T : class, new()
+        public static Task<MatchmakingJoinRequestResponse> RequestToJoinMatchmakingAsync<T>(Client client, string playerToken, string matchmakingId, T? playerData = null, string? password = null, string? operationId = null, CancellationToken ct = default) where T : class, new()
             => client.Send<MatchmakingJoinRequestResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.MatchmakingRequest, matchmakingId)),
-                (password != null || playerData != null) ? new MatchmakingJoinRequest<T>(password, playerData) : null, ct, playerToken: playerToken);
+                new MatchmakingJoinRequest<T>(password, playerData, operationId: operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Responds to a pending join request (approve or reject).
@@ -61,9 +61,9 @@ namespace Michitai.Multiplayer.Matchmaking.Requests
         /// <param name="action">The action to take (Approve or Reject).</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Task containing the permission response.</returns>
-        public static Task<MatchmakingPermissionResponse> RespondToJoinRequestAsync(Client client, string playerToken, string requestId, EMatchmakingRequestAction action, CancellationToken ct = default)
+        public static Task<MatchmakingPermissionResponse> RespondToJoinRequestAsync(Client client, string playerToken, string requestId, EMatchmakingRequestAction action, string? operationId = null, CancellationToken ct = default)
             => client.Send<MatchmakingPermissionResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.MatchmakingResponse, requestId)),
-                new MatchmakingPermissionRequest(action), ct, playerToken: playerToken);
+                new MatchmakingPermissionRequest(action, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Checks the status of a specific join request.

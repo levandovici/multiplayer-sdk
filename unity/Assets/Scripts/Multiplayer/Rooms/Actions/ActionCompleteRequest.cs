@@ -22,16 +22,18 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// Serialized response data (Unity mode).
         /// </summary>
         public string response_data_json;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new ActionCompleteRequest.
         /// </summary>
         /// <param name="status">The status of the action completion.</param>
         /// <param name="responseDataJson">Serialized response data.</param>
-        public ActionCompleteRequest(string status, string responseDataJson)
+        public ActionCompleteRequest(string status, string responseDataJson, string operationId = null)
         {
             this.status = status;
             this.response_data_json = responseDataJson;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

@@ -3,6 +3,7 @@ package com.michitai.multiplayer.rooms.realtime;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.michitai.multiplayer.Client;
+import com.michitai.multiplayer.OperationIdRequest;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -117,8 +118,24 @@ public class Realtime {
      * @throws IOException if the request fails.
      */
     public static TokenResponse getToken(Client client, String playerToken) throws IOException {
+        return getToken(client, playerToken, null);
+    }
+
+    /**
+     * Claims a realtime session token with an explicit exactly-once operation
+     * ID. A fresh random ID is generated when {@code operationId} is null;
+     * pass a stable value to retry the same logical claim across timeouts —
+     * the replay returns the same session token instead of rotating it.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the realtime token.
+     * @throws IOException if the request fails.
+     */
+    public static TokenResponse getToken(Client client, String playerToken, String operationId) throws IOException {
         String url = client.url(Endpoints.REALTIME_TOKEN);
-        return client.send("POST", url, null, TokenResponse.class, playerToken, false);
+        return client.send("POST", url, new OperationIdRequest(operationId), TokenResponse.class, playerToken, false);
     }
 
     /**

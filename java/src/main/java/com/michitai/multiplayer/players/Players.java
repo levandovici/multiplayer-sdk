@@ -3,6 +3,7 @@ package com.michitai.multiplayer.players;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.michitai.multiplayer.ApiResponse;
 import com.michitai.multiplayer.Client;
+import com.michitai.multiplayer.OperationIds;
 import com.michitai.multiplayer.SuccessResponse;
 
 import java.io.IOException;
@@ -24,8 +25,27 @@ public class Players {
      * @throws IOException if the request fails.
      */
     public static PlayerRegisterResponse registerPlayer(Client client, String name, Object playerData) throws IOException {
+        return registerPlayer(client, name, playerData, null);
+    }
+
+    /**
+     * Registers a new player with the game, binding an explicit exactly-once
+     * operation ID. A fresh random ID is generated when {@code operationId}
+     * is null; pass a stable value to retry the same logical registration
+     * across timeouts or restarts — the replay returns the original account
+     * instead of creating a duplicate.
+     *
+     * @param client The API client instance.
+     * @param name The player's display name.
+     * @param playerData Optional initial player data.
+     * @param operationId Exactly-once operation key (32-64 chars from [A-Za-z0-9_-]
+     *                    for registration; keep it out of logs — it is a replay capability).
+     * @return Response containing the player ID and private key token.
+     * @throws IOException if the request fails.
+     */
+    public static PlayerRegisterResponse registerPlayer(Client client, String name, Object playerData, String operationId) throws IOException {
         String dataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
-        PlayerRegisterRequest request = new PlayerRegisterRequest(name, dataJson);
+        PlayerRegisterRequest request = new PlayerRegisterRequest(name, dataJson, null, null, null, null, false, operationId);
         return client.post(client.url(Endpoints.GAME_PLAYERS_REGISTER), request, PlayerRegisterResponse.class);
     }
 
@@ -94,9 +114,29 @@ public class Players {
      */
     public static PlayerRegisterResponse registerPlayerWithSteam(Client client, String steamTicket,
             String steamIdentity, String name, Object playerData, String playerToken, boolean restore) throws IOException {
+        return registerPlayerWithSteam(client, steamTicket, steamIdentity, name, playerData, playerToken, restore, null);
+    }
+
+    /**
+     * Registers or logs in a player via a Steam auth ticket with an explicit
+     * exactly-once operation ID. See {@link #registerPlayer(Client, String, Object, String)}.
+     *
+     * @param client The API client instance.
+     * @param steamTicket Hex-encoded ticket from GetAuthTicketForWebApi.
+     * @param steamIdentity Identity string passed to GetAuthTicketForWebApi (pass null if none was used).
+     * @param name Optional display name; the server generates one from the SteamID when null.
+     * @param playerData Optional initial player data.
+     * @param playerToken Optional existing player token to link the SteamID to.
+     * @param restore Explicit user consent to cancel a pending account deletion.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the player ID, private key token and steam ID.
+     * @throws IOException if the request fails.
+     */
+    public static PlayerRegisterResponse registerPlayerWithSteam(Client client, String steamTicket,
+            String steamIdentity, String name, Object playerData, String playerToken, boolean restore, String operationId) throws IOException {
         String dataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         PlayerRegisterRequest request = new PlayerRegisterRequest(name, dataJson, steamTicket, steamIdentity,
-            null, null, restore);
+            null, null, restore, operationId);
         return client.send("POST", client.url(Endpoints.GAME_PLAYERS_REGISTER), request,
             PlayerRegisterResponse.class, playerToken, false);
     }
@@ -176,9 +216,29 @@ public class Players {
      */
     public static PlayerRegisterResponse registerPlayerWithGoogle(Client client, String googleAuthCode,
             String googleIntegrityToken, String name, Object playerData, String playerToken, boolean restore) throws IOException {
+        return registerPlayerWithGoogle(client, googleAuthCode, googleIntegrityToken, name, playerData, playerToken, restore, null);
+    }
+
+    /**
+     * Registers or logs in a player via a Google Play server auth code with an
+     * explicit exactly-once operation ID. See {@link #registerPlayer(Client, String, Object, String)}.
+     *
+     * @param client The API client instance.
+     * @param googleAuthCode Server auth code from Google Play Games Services.
+     * @param googleIntegrityToken Optional Play Integrity token.
+     * @param name Optional display name.
+     * @param playerData Optional initial player data.
+     * @param playerToken Optional existing player token to link the Google account to.
+     * @param restore Explicit user consent to cancel a pending account deletion.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the player ID, private key token and Google player ID.
+     * @throws IOException if the request fails.
+     */
+    public static PlayerRegisterResponse registerPlayerWithGoogle(Client client, String googleAuthCode,
+            String googleIntegrityToken, String name, Object playerData, String playerToken, boolean restore, String operationId) throws IOException {
         String dataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         PlayerRegisterRequest request = new PlayerRegisterRequest(name, dataJson, null, null,
-            googleAuthCode, googleIntegrityToken, restore);
+            googleAuthCode, googleIntegrityToken, restore, operationId);
         return client.send("POST", client.url(Endpoints.GAME_PLAYERS_REGISTER), request,
             PlayerRegisterResponse.class, playerToken, false);
     }

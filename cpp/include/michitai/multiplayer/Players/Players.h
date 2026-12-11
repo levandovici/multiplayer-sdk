@@ -3,6 +3,7 @@
 #include "../Client.h"
 #include "../ApiResponse.h"
 #include "../Types.h"
+#include "../OperationIds.h"
 #include <string>
 #include <optional>
 
@@ -379,11 +380,19 @@ public:
     template<typename T = nlohmann::json>
     static PlayerRegisterResponse registerPlayer(Client& client,
                                                    const std::string& name,
-                                                   const std::optional<T>& playerData = std::nullopt) {
+                                                   const std::optional<T>& playerData = std::nullopt,
+                                                   const std::optional<std::string>& operationId = std::nullopt) {
         PlayerRegisterRequest<T> request(name, playerData);
+        nlohmann::json body = request.toJson();
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical registration across timeouts or restarts; the replay returns
+        // the original account instead of creating a duplicate. Generated IDs
+        // satisfy the 32-64 char registration window. Keep registration
+        // operation IDs out of logs: they are replay capabilities.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<PlayerRegisterResponse>(
             client.url(Endpoints::GamePlayersRegister),
-            request.toJson()
+            body
         );
     }
 
@@ -411,12 +420,15 @@ public:
                                                           const std::optional<std::string>& name = std::nullopt,
                                                           const std::optional<T>& playerData = std::nullopt,
                                                           const std::string& playerToken = "",
-                                                          bool restore = false) {
+                                                          bool restore = false,
+                                                          const std::optional<std::string>& operationId = std::nullopt) {
         PlayerRegisterRequest<T> request(name.value_or(""), playerData, steamTicket, steamIdentity,
                                          std::nullopt, std::nullopt, restore);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<PlayerRegisterResponse>(
             client.url(Endpoints::GamePlayersRegister),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
 
@@ -449,12 +461,15 @@ public:
                                                           const std::optional<std::string>& name = std::nullopt,
                                                           const std::optional<T>& playerData = std::nullopt,
                                                           const std::string& playerToken = "",
-                                                          bool restore = false) {
+                                                          bool restore = false,
+                                                          const std::optional<std::string>& operationId = std::nullopt) {
         PlayerRegisterRequest<T> request(name.value_or(""), playerData, std::nullopt, std::nullopt,
                                          googleAuthCode, googleIntegrityToken, restore);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<PlayerRegisterResponse>(
             client.url(Endpoints::GamePlayersRegister),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
 

@@ -29,6 +29,8 @@ namespace Michitai.Multiplayer.Players
         internal string? Google_integrity_token { get; set; }
         [JsonInclude]
         internal bool Restore { get; set; }
+        [JsonInclude]
+        internal string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new PlayerRegisterRequest.
@@ -40,8 +42,9 @@ namespace Michitai.Multiplayer.Players
         /// <param name="googleAuthCode">Optional Play Games server auth code.</param>
         /// <param name="googleIntegrityToken">Optional Play Integrity token for the ownership check.</param>
         /// <param name="restore">Explicit user consent to cancel a pending account deletion. Send only after a restore prompt is confirmed; never set automatically.</param>
+        /// <param name="operationId">Exactly-once operation key — reuse one stable ID across your own retries of the same logical registration and the server replays the committed outcome. 32-64 chars [A-Za-z0-9_-]; treat it as a replay capability and keep it out of logs. A fresh random ID is generated when null.</param>
         [SetsRequiredMembers]
-        public PlayerRegisterRequest(string playerName, T? playerData = null, string? steamTicket = null, string? steamIdentity = null, string? googleAuthCode = null, string? googleIntegrityToken = null, bool restore = false)
+        public PlayerRegisterRequest(string playerName, T? playerData = null, string? steamTicket = null, string? steamIdentity = null, string? googleAuthCode = null, string? googleIntegrityToken = null, bool restore = false, string? operationId = null)
         {
             this.Player_name = playerName;
             this.Player_data = playerData;
@@ -50,6 +53,7 @@ namespace Michitai.Multiplayer.Players
             this.Google_auth_code = googleAuthCode;
             this.Google_integrity_token = googleIntegrityToken;
             this.Restore = restore;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

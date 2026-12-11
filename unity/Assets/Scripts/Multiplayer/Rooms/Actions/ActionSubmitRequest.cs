@@ -32,6 +32,7 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// Serialized request data (Unity mode).
         /// </summary>
         public string request_data_json;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new ActionSubmitRequest.
@@ -40,12 +41,13 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// <param name="type">The type of action being submitted.</param>
         /// <param name="dataJson">Serialized request data.</param>
         /// <param name="targetPlayerIds">Specific player IDs to target with the action.</param>
-        public ActionSubmitRequest(ERoomTargetPlayers targetPlayers, string type, string dataJson = null, int[] targetPlayerIds = null)
+        public ActionSubmitRequest(ERoomTargetPlayers targetPlayers, string type, string dataJson = null, int[] targetPlayerIds = null, string operationId = null)
         {
             this.target_players = targetPlayers.ToString().ToLower();
             this.target_players_ids = targetPlayerIds;
             this.action_type = type;
             this.request_data_json = dataJson;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

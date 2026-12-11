@@ -32,10 +32,35 @@ public class Rooms {
      */
     public static RoomCreateResponse createRoom(Client client, String playerToken, String roomName, int maxPlayers,
             String password, boolean hostSwitch, boolean canLeaveRoom, boolean realtime, Object playerData, Object rules) throws IOException {
+        return createRoom(client, playerToken, roomName, maxPlayers, password, hostSwitch, canLeaveRoom, realtime, playerData, rules, null);
+    }
+
+    /**
+     * Creates a new room with an explicit exactly-once operation ID. A fresh
+     * random ID is generated when {@code operationId} is null; pass a stable
+     * value to retry the same logical creation across timeouts or restarts —
+     * the replay returns the original room instead of creating a duplicate.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param roomName Display name for the room.
+     * @param maxPlayers Maximum number of players.
+     * @param password Optional room password.
+     * @param hostSwitch Whether host migration is enabled.
+     * @param canLeaveRoom Whether players can leave freely.
+     * @param realtime Whether the room uses the realtime service.
+     * @param playerData Optional initial player data for the host.
+     * @param rules Optional room rules.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response containing the room ID.
+     * @throws IOException if the request fails.
+     */
+    public static RoomCreateResponse createRoom(Client client, String playerToken, String roomName, int maxPlayers,
+            String password, boolean hostSwitch, boolean canLeaveRoom, boolean realtime, Object playerData, Object rules, String operationId) throws IOException {
         String playerDataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         String rulesJson = rules != null ? objectMapper.writeValueAsString(rules) : null;
         
-        RoomCreateRequest request = new RoomCreateRequest(roomName, password, maxPlayers, hostSwitch, realtime, playerDataJson, rulesJson);
+        RoomCreateRequest request = new RoomCreateRequest(roomName, password, maxPlayers, hostSwitch, realtime, playerDataJson, rulesJson, operationId);
         return client.send("POST",client.url(Endpoints.GAME_ROOM_CREATE), request, RoomCreateResponse.class, playerToken, false);
     }
 
@@ -98,11 +123,30 @@ public class Rooms {
      * @throws IOException if the request fails.
      */
     public static RoomJoinResponse joinRoom(Client client, String playerToken, String roomId, String password, Object playerData, String joinToken) throws IOException {
+        return joinRoom(client, playerToken, roomId, password, playerData, joinToken, null);
+    }
+
+    /**
+     * Joins a room with an explicit exactly-once operation ID. A fresh random
+     * ID is generated when {@code operationId} is null; pass a stable value to
+     * retry the same logical join across timeouts or restarts — the replay
+     * returns the original outcome instead of double-joining.
+     *
+     * @param client The API client instance.
+     * @param playerToken The player's private authentication token.
+     * @param roomId The room ID to join.
+     * @param password Optional room password.
+     * @param playerData Optional player data.
+     * @param joinToken Optional invite join token — bypasses the password.
+     * @param operationId Exactly-once operation key — a fresh random ID is generated when null.
+     * @return Response confirming the join.
+     * @throws IOException if the request fails.
+     */
+    public static RoomJoinResponse joinRoom(Client client, String playerToken, String roomId, String password, Object playerData, String joinToken, String operationId) throws IOException {
         String playerDataJson = playerData != null ? objectMapper.writeValueAsString(playerData) : null;
         String endpoint = String.format(Endpoints.GAME_ROOM_JOIN, roomId);
 
-        RoomJoinRequest request = (password != null || playerDataJson != null || joinToken != null) ?
-            new RoomJoinRequest(password, playerDataJson, joinToken) : null;
+        RoomJoinRequest request = new RoomJoinRequest(password, playerDataJson, joinToken, operationId);
 
         return client.send("POST",client.url(endpoint), request, RoomJoinResponse.class, playerToken, false);
     }

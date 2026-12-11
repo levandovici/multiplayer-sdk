@@ -7,6 +7,7 @@ from typing import Any, Optional, Type, TypeVar
 
 from .._serialization import from_dict
 from ..client import Client
+from ..operations import resolve_operation_id
 from .models import (
     MatchmakingCreateResponse,
     MatchmakingCurrentResponse,
@@ -76,6 +77,7 @@ class Matchmaking:
         password: Optional[str] = None,
         player_data: Any = None,
         rules: Any = None,
+        operation_id: Optional[str] = None,
     ) -> MatchmakingCreateResponse:
         """Create a new matchmaking lobby (direct join, no approval needed).
 
@@ -96,6 +98,7 @@ class Matchmaking:
                 "password": password,
                 "player_data": player_data,
                 "rules": rules,
+                "operation_id": resolve_operation_id(operation_id),
             },
             MatchmakingCreateResponse,
             player_token=player_token
@@ -130,13 +133,17 @@ class Matchmaking:
         player_data: Any = None,
         password: Optional[str] = None,
         join_token: Optional[str] = None,
+        operation_id: Optional[str] = None,
     ) -> MatchmakingDirectJoinResponse:
         """Join a matchmaking lobby directly (no host approval).
 
         :param join_token: Optional invite join token — bypasses the password
             and join_by_requests approval.
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries and the server replays the committed join.
+            A fresh random ID is generated per call when omitted.
         """
-        body = {}
+        body = {"operation_id": resolve_operation_id(operation_id)}
         if password is not None:
             body["password"] = password
         if player_data is not None:
@@ -200,12 +207,18 @@ class Matchmaking:
             player_token=player_token
         )
 
-    def start(self, player_token: str) -> MatchmakingStartResponse:
-        """Start the game: creates a game room and transfers all players."""
+    def start(self, player_token: str, operation_id: Optional[str] = None) -> MatchmakingStartResponse:
+        """Start the game: creates a game room and transfers all players.
+
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries and replay returns the original room
+            instead of starting again. A fresh random ID is generated per
+            call when omitted.
+        """
         return self._client.send(
             "POST",
             self._client.url(MATCHMAKING_START),
-            None,
+            {"operation_id": resolve_operation_id(operation_id)},
             MatchmakingStartResponse,
             player_token=player_token
         )

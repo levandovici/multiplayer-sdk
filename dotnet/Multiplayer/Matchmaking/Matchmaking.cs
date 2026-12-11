@@ -43,9 +43,9 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the matchmaking lobby ID.</returns>
         public static Task<MatchmakingCreateResponse> CreateMatchmakingLobbyAsync<TPlayerData, TRules>(Client client, string playerToken, string matchmakingName, int maxPlayers = 4, bool strictFull = false, bool joinByRequests = false,
-            bool hostSwitch = false, bool canLeaveRoom = false, bool realtimeRoom = false, string? password = null, TPlayerData? playerData = null, TRules? rules = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
+            bool hostSwitch = false, bool canLeaveRoom = false, bool realtimeRoom = false, string? password = null, TPlayerData? playerData = null, TRules? rules = null, string? operationId = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
             => client.Send<MatchmakingCreateResponse>(HttpMethod.Post, client.Url(Endpoints.MatchmakingCreate),
-                new MatchmakingCreateRequest<TPlayerData, TRules>(matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules), ct, playerToken: playerToken);
+                new MatchmakingCreateRequest<TPlayerData, TRules>(matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Gets the current status of the player's matchmaking lobby.
@@ -71,9 +71,9 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="joinToken">Optional invite join token — bypasses the password and host approval.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response confirming the player joined the lobby.</returns>
-        public static Task<MatchmakingDirectJoinResponse> JoinMatchmakingDirectlyAsync<T>(Client client, string playerToken, string matchmakingId, T? playerData = null, string? password = null, string? joinToken = null, CancellationToken ct = default) where T : class, new()
+        public static Task<MatchmakingDirectJoinResponse> JoinMatchmakingDirectlyAsync<T>(Client client, string playerToken, string matchmakingId, T? playerData = null, string? password = null, string? joinToken = null, string? operationId = null, CancellationToken ct = default) where T : class, new()
             => client.Send<MatchmakingDirectJoinResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.MatchmakingJoin, matchmakingId)),
-                (password != null || playerData != null || joinToken != null) ? new MatchmakingJoinRequest<T>(password, playerData, joinToken) : null, ct, playerToken: playerToken);
+                new MatchmakingJoinRequest<T>(password, playerData, joinToken, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Leaves the current matchmaking lobby.
@@ -123,8 +123,8 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="playerToken">The host's authentication token.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the created room ID.</returns>
-        public static Task<MatchmakingStartResponse> StartGameFromMatchmakingAsync(Client client, string playerToken, CancellationToken ct = default)
-            => client.Send<MatchmakingStartResponse>(HttpMethod.Post, client.Url(Endpoints.MatchmakingStart), null, ct, playerToken: playerToken);
+        public static Task<MatchmakingStartResponse> StartGameFromMatchmakingAsync(Client client, string playerToken, string? operationId = null, CancellationToken ct = default)
+            => client.Send<MatchmakingStartResponse>(HttpMethod.Post, client.Url(Endpoints.MatchmakingStart), new OperationIdRequest(operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Stops the current matchmaking lobby (host only).

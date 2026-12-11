@@ -14,14 +14,17 @@ namespace Michitai.Multiplayer.Matchmaking.Requests
     {
         [JsonInclude]
         private string Action { get; set; } = EMatchmakingRequestAction.Approve.ToString().ToLower();
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new MatchmakingPermissionRequest.
         /// </summary>
         /// <param name="action">The action to take (Approve or Reject).</param>
-        public MatchmakingPermissionRequest(EMatchmakingRequestAction action)
+        public MatchmakingPermissionRequest(EMatchmakingRequestAction action, string? operationId = null)
         {
             Action = action.ToString().ToLower();
+            Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

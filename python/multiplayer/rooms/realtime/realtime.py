@@ -38,6 +38,7 @@ import requests
 
 from ..._serialization import from_dict
 from ...client import Client
+from ...operations import resolve_operation_id
 from .enums import RoomTargetPlayer
 from .models import RealtimeMessage, SenderInfo, TokenResponse
 
@@ -77,16 +78,20 @@ def _udp_decode(datagram: bytes):
     return packet_type, connection_id, json_str
 
 
-def get_token(client: Client, player_token: str) -> TokenResponse:
+def get_token(client: Client, player_token: str, operation_id: Optional[str] = None) -> TokenResponse:
     """Retrieve a realtime authentication token for WebSocket connections.
 
     :param client: The API client instance.
     :param player_token: The player's private authentication token.
+    :param operation_id: Exactly-once operation key — reuse one stable ID
+        across your own retries of the same session claim and replay returns
+        the same token without rotating it. A fresh random ID is generated
+        per call when omitted.
     """
     return client.send(
         "POST",
         client.url(REALTIME_TOKEN),
-        None,
+        {"operation_id": resolve_operation_id(operation_id)},
         TokenResponse,
         player_token=player_token,
     )
@@ -130,9 +135,9 @@ class Realtime:
         self.on_connected: Optional[OnConnectedCallback] = None
 
     @staticmethod
-    def get_token(client: Client, player_token: str) -> TokenResponse:
+    def get_token(client: Client, player_token: str, operation_id: Optional[str] = None) -> TokenResponse:
         """Retrieve a realtime authentication token (see :func:`get_token`)."""
-        return get_token(client, player_token)
+        return get_token(client, player_token, operation_id=operation_id)
 
     @property
     def is_connected(self) -> bool:

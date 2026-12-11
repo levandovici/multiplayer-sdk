@@ -1,6 +1,7 @@
 package com.michitai.multiplayer.matchmaking;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.michitai.multiplayer.OperationIds;
 
 /**
  * Request for creating a new matchmaking lobby.
@@ -35,9 +36,16 @@ public class MatchmakingCreateRequest {
 
     @JsonProperty("rules")
     private String rules;
+    @JsonProperty("operation_id")
+    private String operationId;
 
     public MatchmakingCreateRequest(String matchmakingName, int maxPlayers, boolean strictFull, boolean joinByRequests,
             boolean hostSwitch, boolean canLeaveRoom, boolean realtimeRoom, String password, String playerData, String rules) {
+        this(matchmakingName, maxPlayers, strictFull, joinByRequests, hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules, null);
+    }
+
+    public MatchmakingCreateRequest(String matchmakingName, int maxPlayers, boolean strictFull, boolean joinByRequests,
+            boolean hostSwitch, boolean canLeaveRoom, boolean realtimeRoom, String password, String playerData, String rules, String operationId) {
         this.matchmakingName = matchmakingName;
         this.maxPlayers = maxPlayers;
         this.strictFull = strictFull;
@@ -48,6 +56,7 @@ public class MatchmakingCreateRequest {
         this.password = password;
         this.playerData = playerData;
         this.rules = rules;
+        this.operationId = OperationIds.resolve(operationId);
     }
 
     public String getMatchmakingName() {
@@ -128,5 +137,22 @@ public class MatchmakingCreateRequest {
 
     public void setRules(String rules) {
         this.rules = rules;
+    }
+
+    /**
+     * Gets the exactly-once operation key. A fresh random ID is generated at
+     * construction, so retrying with the same object replays the committed
+     * outcome instead of duplicating the mutation.
+     */
+    public String getOperationId() {
+        return operationId;
+    }
+
+    /**
+     * Sets an explicit exactly-once operation key — use a stable value to
+     * retry the same logical operation across object instances.
+     */
+    public void setOperationId(String operationId) {
+        this.operationId = operationId;
     }
 }

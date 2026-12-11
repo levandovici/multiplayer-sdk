@@ -50,6 +50,7 @@ namespace Michitai.Multiplayer.Players
         /// the original player token (e.g. after a reinstall).
         /// </summary>
         public bool restore;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new PlayerRegisterRequest.
@@ -61,7 +62,7 @@ namespace Michitai.Multiplayer.Players
         /// <param name="googleAuthCode">Optional Play Games server auth code.</param>
         /// <param name="googleIntegrityToken">Optional Play Integrity token for the ownership check.</param>
         /// <param name="restore">Explicit user consent to cancel a pending deletion; never set automatically.</param>
-        public PlayerRegisterRequest(string playerName, string playerDataJson, string steamTicket = null, string steamIdentity = null, string googleAuthCode = null, string googleIntegrityToken = null, bool restore = false)
+        public PlayerRegisterRequest(string playerName, string playerDataJson, string steamTicket = null, string steamIdentity = null, string googleAuthCode = null, string googleIntegrityToken = null, bool restore = false, string operationId = null)
         {
             this.player_name = playerName;
             this.player_data_json = playerDataJson;
@@ -70,6 +71,7 @@ namespace Michitai.Multiplayer.Players
             this.google_auth_code = googleAuthCode;
             this.google_integrity_token = googleIntegrityToken;
             this.restore = restore;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

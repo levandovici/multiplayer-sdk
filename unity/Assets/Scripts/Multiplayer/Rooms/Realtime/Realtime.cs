@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -71,10 +71,10 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         /// <param name="client">The API client instance.</param>
         /// <param name="playerToken">The player's private authentication token.</param>
         /// <returns>Response containing the realtime token.</returns>
-        public static async Task<TokenResponse> GetTokenAsync(Client client, string playerToken)
+        public static async Task<TokenResponse> GetTokenAsync(Client client, string playerToken, string operationId = null)
         {
             var url = client.Url(Endpoints.RealtimeToken);
-            return await client.Send<TokenResponse>(HttpMethod.Post, url, null, playerToken: playerToken);
+            return await client.Send<TokenResponse>(HttpMethod.Post, url, new OperationIdRequest(operationId), playerToken: playerToken);
         }
 
         /// <summary>

@@ -3,6 +3,7 @@
 #include "../../Client.h"
 #include "../../ApiResponse.h"
 #include "../../Types.h"
+#include "../../OperationIds.h"
 #include <string>
 #include <vector>
 #include <optional>
@@ -56,10 +57,16 @@ struct UpdatePlayers {
     std::string type;
     T data;
     std::vector<int> targetPlayerIds;
-    
+    /// Exactly-once operation key. A fresh random ID is generated when the
+    /// request object is created, so retrying with the same object replays
+    /// the committed outcome instead of queueing a duplicate.
+    std::string operationId;
+
     UpdatePlayers(RoomTargetPlayers target, const std::string& t, const T& d,
-                 const std::vector<int>& ids = {})
-        : targetPlayers(target), type(t), data(d), targetPlayerIds(ids) {}
+                 const std::vector<int>& ids = {},
+                 const std::optional<std::string>& opId = std::nullopt)
+        : targetPlayers(target), type(t), data(d), targetPlayerIds(ids),
+          operationId(OperationIds::resolve(opId)) {}
 };
 
 /// Poll updates structure
@@ -168,11 +175,13 @@ public:
     static UpdatePlayersResponse updatePlayers(Client& client,
                                                const std::string& playerToken,
                                                const UpdatePlayers<T>& update) {
-        UpdatePlayersRequest<T> request(update.targetPlayers, update.type, 
+        UpdatePlayersRequest<T> request(update.targetPlayers, update.type,
                                        update.data, update.targetPlayerIds);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = update.operationId;
         return client.post<UpdatePlayersResponse>(
             client.url(Endpoints::GameRoomUpdates),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     

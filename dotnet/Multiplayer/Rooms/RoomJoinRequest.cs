@@ -19,6 +19,8 @@ namespace Michitai.Multiplayer.Rooms
         private T? Player_data { get; set; }
         [JsonInclude]
         private string? Join_token { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new RoomJoinRequest.
@@ -26,11 +28,12 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="password">Optional password for the room.</param>
         /// <param name="playerData">Optional player data to include.</param>
         /// <param name="joinToken">Optional invite join token — bypasses the password.</param>
-        public RoomJoinRequest(string? password = null, T? playerData = null, string? joinToken = null)
+        public RoomJoinRequest(string? password = null, T? playerData = null, string? joinToken = null, string? operationId = null)
         {
             this.Password = password;
             this.Player_data = playerData;
             this.Join_token = joinToken;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

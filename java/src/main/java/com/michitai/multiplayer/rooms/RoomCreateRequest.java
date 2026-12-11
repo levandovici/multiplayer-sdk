@@ -1,6 +1,7 @@
 package com.michitai.multiplayer.rooms;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.michitai.multiplayer.OperationIds;
 
 /**
  * Request for creating a new game room.
@@ -26,8 +27,14 @@ public class RoomCreateRequest {
 
     @JsonProperty("rules")
     private String rules;
+    @JsonProperty("operation_id")
+    private String operationId;
 
     public RoomCreateRequest(String roomName, String password, int maxPlayers, boolean hostSwitch, boolean realtime, String playerData, String rules) {
+        this(roomName, password, maxPlayers, hostSwitch, realtime, playerData, rules, null);
+    }
+
+    public RoomCreateRequest(String roomName, String password, int maxPlayers, boolean hostSwitch, boolean realtime, String playerData, String rules, String operationId) {
         this.roomName = roomName;
         this.password = password;
         this.maxPlayers = maxPlayers;
@@ -35,6 +42,7 @@ public class RoomCreateRequest {
         this.realtime = realtime;
         this.playerData = playerData;
         this.rules = rules;
+        this.operationId = OperationIds.resolve(operationId);
     }
 
     public String getRoomName() {
@@ -91,5 +99,22 @@ public class RoomCreateRequest {
 
     public void setRules(String rules) {
         this.rules = rules;
+    }
+
+    /**
+     * Gets the exactly-once operation key. A fresh random ID is generated at
+     * construction, so retrying with the same object replays the committed
+     * outcome instead of duplicating the mutation.
+     */
+    public String getOperationId() {
+        return operationId;
+    }
+
+    /**
+     * Sets an explicit exactly-once operation key — use a stable value to
+     * retry the same logical operation across object instances.
+     */
+    public void setOperationId(String operationId) {
+        this.operationId = operationId;
     }
 }

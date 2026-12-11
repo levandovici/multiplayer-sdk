@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from ...client import Client
+from ...operations import resolve_operation_id
 from ..models import MatchmakingCreateResponse, MatchmakingJoinRequestResponse
 from .enums import MatchmakingRequestAction
 from .models import (
@@ -38,6 +39,7 @@ class MatchmakingRequests:
         password: Optional[str] = None,
         player_data: Any = None,
         rules: Any = None,
+        operation_id: Optional[str] = None,
     ) -> MatchmakingCreateResponse:
         """Create a matchmaking lobby, optionally requiring join approval."""
         return self._client.send(
@@ -54,6 +56,7 @@ class MatchmakingRequests:
                 "password": password,
                 "player_data": player_data,
                 "rules": rules,
+                "operation_id": resolve_operation_id(operation_id),
             },
             MatchmakingCreateResponse,
             player_token=player_token
@@ -65,9 +68,16 @@ class MatchmakingRequests:
         matchmaking_id: str,
         player_data: Any = None,
         password: Optional[str] = None,
+        operation_id: Optional[str] = None,
     ) -> MatchmakingJoinRequestResponse:
-        """Request to join an existing matchmaking lobby."""
-        body = {}
+        """Request to join an existing matchmaking lobby.
+
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries and replay returns the original request
+            ID even after it was approved or rejected. A fresh random ID is
+            generated per call when omitted.
+        """
+        body = {"operation_id": resolve_operation_id(operation_id)}
         if password is not None:
             body["password"] = password
         if player_data is not None:
@@ -85,12 +95,18 @@ class MatchmakingRequests:
         player_token: str,
         request_id: str,
         action: MatchmakingRequestAction,
+        operation_id: Optional[str] = None,
     ) -> MatchmakingPermissionResponse:
-        """Approve or reject a pending join request (host only)."""
+        """Approve or reject a pending join request (host only).
+
+        :param operation_id: Exactly-once operation key — replay after the
+            request was already processed returns the original outcome. A
+            fresh random ID is generated per call when omitted.
+        """
         return self._client.send(
             "POST",
             self._client.url(MATCHMAKING_RESPONSE.format(request_id=request_id)),
-            {"action": action.value},
+            {"action": action.value, "operation_id": resolve_operation_id(operation_id)},
             MatchmakingPermissionResponse,
             player_token=player_token
         )

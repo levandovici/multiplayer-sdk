@@ -3,6 +3,7 @@
 #include "../Client.h"
 #include "../ApiResponse.h"
 #include "../Types.h"
+#include "../OperationIds.h"
 #include <string>
 #include <vector>
 #include <optional>
@@ -388,13 +389,19 @@ public:
         bool realtimeRoom = false,
         const std::optional<std::string>& password = std::nullopt,
         const std::optional<TPlayerData>& playerData = std::nullopt,
-        const std::optional<TRules>& rules = std::nullopt) {
+        const std::optional<TRules>& rules = std::nullopt,
+        const std::optional<std::string>& operationId = std::nullopt) {
         MatchmakingCreateRequest<TPlayerData, TRules> request(
             matchmakingName, maxPlayers, strictFull, joinByRequests,
             hostSwitch, canLeaveRoom, realtimeRoom, password, playerData, rules);
+        nlohmann::json body = request.toJson();
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical creation across timeouts or restarts; the replay returns
+        // the original lobby instead of a duplicate.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<MatchmakingCreateResponse>(
             client.url(Endpoints::MatchmakingCreate),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     
@@ -417,7 +424,8 @@ public:
         const std::string& matchmakingId,
         const std::optional<T>& playerData = std::nullopt,
         const std::optional<std::string>& password = std::nullopt,
-        const std::optional<std::string>& joinToken = std::nullopt) {
+        const std::optional<std::string>& joinToken = std::nullopt,
+        const std::optional<std::string>& operationId = std::nullopt) {
         std::string endpoint = std::string(Endpoints::MatchmakingJoin);
         size_t pos = endpoint.find("{0}");
         if (pos != std::string::npos) {
@@ -439,6 +447,9 @@ public:
         if (joinToken.has_value()) {
             body["join_token"] = joinToken.value();
         }
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical join across timeouts; the replay returns the original outcome.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<MatchmakingDirectJoinResponse>(
             client.url(endpoint),
             body, playerToken
@@ -488,10 +499,16 @@ public:
     /// Starts the game from the current matchmaking lobby and creates a game room.
     static MatchmakingStartResponse startGameFromMatchmaking(
         Client& client,
-        const std::string& playerToken) {
+        const std::string& playerToken,
+        const std::optional<std::string>& operationId = std::nullopt) {
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical start across timeouts; the replay returns the original room
+        // instead of creating a duplicate.
+        nlohmann::json body = nlohmann::json::object();
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<MatchmakingStartResponse>(
             client.url(Endpoints::MatchmakingStart),
-            nlohmann::json{}, playerToken
+            body, playerToken
         );
     }
     

@@ -29,9 +29,9 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the created room ID.</returns>
         public static Task<RoomCreateResponse> CreateRoomAsync<TPlayerData, TRules>(Client client, string playerToken, string roomName, int maxPlayers = 4,
-           string? password = null, bool hostSwitch = false, bool realtime = false, TPlayerData? playerData = null, TRules? rules = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
+           string? password = null, bool hostSwitch = false, bool realtime = false, TPlayerData? playerData = null, TRules? rules = null, string? operationId = null, CancellationToken ct = default) where TPlayerData : class, new() where TRules : class, new()
            => client.Send<RoomCreateResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomCreate),
-               new RoomCreateRequest<TPlayerData, TRules>(roomName, maxPlayers, password, hostSwitch, realtime, playerData, rules), ct, playerToken: playerToken);
+               new RoomCreateRequest<TPlayerData, TRules>(roomName, maxPlayers, password, hostSwitch, realtime, playerData, rules, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Retrieves a list of available game rooms.
@@ -56,9 +56,9 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="playerData">Optional player data to include when joining.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response confirming the player joined the room.</returns>
-        public static Task<RoomJoinResponse> JoinRoomAsync<T>(Client client, string playerToken, string roomId, string? password = null, T? playerData = null, string? joinToken = null, CancellationToken ct = default) where T : class, new()
+        public static Task<RoomJoinResponse> JoinRoomAsync<T>(Client client, string playerToken, string roomId, string? password = null, T? playerData = null, string? joinToken = null, string? operationId = null, CancellationToken ct = default) where T : class, new()
             => client.Send<RoomJoinResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.GameRoomJoin, roomId)),
-                (password != null || playerData != null || joinToken != null) ? new RoomJoinRequest<T>(password, playerData, joinToken) : null, ct, playerToken: playerToken);
+                new RoomJoinRequest<T>(password, playerData, joinToken, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Leaves the current game room.

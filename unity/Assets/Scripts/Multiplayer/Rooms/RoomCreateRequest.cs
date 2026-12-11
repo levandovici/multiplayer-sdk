@@ -48,6 +48,7 @@ namespace Michitai.Multiplayer.Rooms
         /// Serialized room rules (Unity mode).
         /// </summary>
         public string rules_json;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new RoomCreateRequest.
@@ -60,13 +61,14 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="playerData">Serialized player data.</param>
         /// <param name="rulesJson">Serialized room rules.</param>
         public RoomCreateRequest(string roomName, string password, int maxPlayers,
-            bool hostSwitch, bool realtime, string playerData, string rulesJson)
+            bool hostSwitch, bool realtime, string playerData, string rulesJson, string operationId = null)
         {
             this.room_name = roomName;
             this.password = password;
             this.max_players = maxPlayers;
             this.host_switch = hostSwitch;
             this.realtime = realtime;
+            this.operation_id = OperationIds.Resolve(operationId);
             this.player_data_json = playerData;
             this.rules_json = rulesJson;
         }

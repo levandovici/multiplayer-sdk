@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -28,6 +28,7 @@ namespace Michitai.Multiplayer.Matchmaking
         /// Invite join token — bypasses the lobby password and join_by_requests.
         /// </summary>
         public string join_token;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new MatchmakingJoinRequest.
@@ -35,11 +36,12 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="password">The lobby password.</param>
         /// <param name="playerData">Serialized JSON string of player data.</param>
         /// <param name="joinToken">Optional invite join token.</param>
-        public MatchmakingJoinRequest(string password, string playerData, string joinToken = null)
+        public MatchmakingJoinRequest(string password, string playerData, string joinToken = null, string operationId = null)
         {
             this.password = password;
             this.player_data_json = playerData;
             this.join_token = joinToken;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

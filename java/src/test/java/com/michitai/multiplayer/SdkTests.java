@@ -18,6 +18,7 @@ import com.michitai.multiplayer.players.PlayerRegisterResponse;
 import com.michitai.multiplayer.players.Players;
 import com.michitai.multiplayer.regions.GameNodeResponse;
 import com.michitai.multiplayer.regions.Regions;
+import com.michitai.multiplayer.regions.RouteRefreshResponse;
 import com.michitai.multiplayer.rooms.actions.ActionInfo;
 import com.michitai.multiplayer.rooms.actions.ActionPendingResponse;
 import com.michitai.multiplayer.rooms.actions.ActionPollResponse;
@@ -33,6 +34,9 @@ import com.michitai.multiplayer.rooms.updates.PollUpdatesRequest;
 import com.michitai.multiplayer.rooms.updates.PollUpdatesResponse;
 import com.michitai.multiplayer.rooms.updates.UpdatePlayersRequest;
 import com.michitai.multiplayer.rooms.updates.Updates;
+import com.michitai.multiplayer.matchmaking.Matchmaking;
+import com.michitai.multiplayer.rooms.Rooms;
+import com.michitai.multiplayer.rooms.realtime.Realtime;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -408,6 +412,69 @@ public class SdkTests {
         check(body.get("request_data").isTextual(), "action body request_data is JSON string");
     }
 
+
+    private static void testOperationIds(MockApi api, Client client) throws IOException {
+        System.out.println("[TEST] operation ids");
+
+        // generation shape: 48 chars from [A-Za-z0-9_-], unique per call
+        String id1 = OperationIds.generate();
+        String id2 = OperationIds.generate();
+        eq(48, id1.length(), "generated operation id length");
+        check(id1.matches("[A-Za-z0-9_-]{48}"), "generated operation id alphabet");
+        check(!id1.equals(id2), "generated operation ids are unique");
+        eq("explicit-id", OperationIds.resolve("explicit-id"), "resolve keeps explicit id");
+        check(OperationIds.resolve(null) != null, "resolve generates when null");
+
+        // registration carries an auto-generated operation_id by default
+        api.when("game_players.php/register",
+            "{\"success\":true,\"player_id\":42,\"private_key\":\"pk\",\"player_name\":\"T\",\"game_id\":7}");
+        Players.registerPlayer(client, "T", null);
+        JsonNode body = parse(api.lastRequest("game_players.php/register").body);
+        check(body.get("operation_id") != null && body.get("operation_id").asText().matches("[A-Za-z0-9_-]{48}"),
+            "register auto-generates operation_id");
+
+        // explicit operation id passes through unchanged
+        Players.registerPlayer(client, "T", null, "reg-op-explicit-00000000000000000000000000");
+        body = parse(api.lastRequest("game_players.php/register").body);
+        eq("reg-op-explicit-00000000000000000000000000", body.get("operation_id").asText(),
+            "register passes explicit operation_id");
+
+        // room creation carries one too
+        api.when("game_room.php/create", "{\"success\":true,\"room_id\":\"r1\"}");
+        Rooms.createRoom(client, "PT", "room", 4, null, false, false, false, null, null, "room-op-1");
+        body = parse(api.lastRequest("game_room.php/create").body);
+        eq("room-op-1", body.get("operation_id").asText(), "createRoom passes explicit operation_id");
+
+        // action wrapper objects carry a stable id across the wire
+        api.when("game_room.php/actions", "{\"success\":true,\"action_id\":\"a9\"}");
+        SubmitAction<SdkTests.TestPlayerData> act =
+            new SubmitAction<>(ERoomTargetPlayers.ALL, "trade", null, null, "act-op-1");
+        eq("act-op-1", act.getOperationId(), "SubmitAction keeps explicit id");
+        Actions.submitAction(client, "PT", act);
+        body = parse(api.lastRequest("game_room.php/actions").body);
+        eq("act-op-1", body.get("operation_id").asText(), "submitAction passes wrapper operation_id");
+
+        SubmitAction<SdkTests.TestPlayerData> actAuto = new SubmitAction<>(ERoomTargetPlayers.ALL, "trade", null);
+        check(actAuto.getOperationId() != null && actAuto.getOperationId().matches("[A-Za-z0-9_-]{48}"),
+            "SubmitAction auto-generates id at construction");
+
+        // bodyless legacy surfaces now carry the operation id body
+        api.when("matchmaking.php/start", "{\"success\":true,\"room_id\":\"r9\"}");
+        Matchmaking.startGameFromMatchmaking(client, "PT", "mm-start-op-1");
+        body = parse(api.lastRequest("matchmaking.php/start").body);
+        eq("mm-start-op-1", body.get("operation_id").asText(), "matchmaking start passes explicit operation_id");
+
+        api.when("realtime.php/token", "{\"success\":true,\"realtime_token\":\"rt\"}");
+        Realtime.getToken(client, "PT", "rt-op-1");
+        body = parse(api.lastRequest("realtime.php/token").body);
+        eq("rt-op-1", body.get("operation_id").asText(), "realtime token passes explicit operation_id");
+
+        Realtime.getToken(client, "PT");
+        body = parse(api.lastRequest("realtime.php/token").body);
+        check(body.get("operation_id") != null && body.get("operation_id").asText().matches("[A-Za-z0-9_-]{48}"),
+            "realtime token auto-generates operation_id");
+    }
+
     // Dirty literals are base64 so no readable banned words sit in the repo.
     private static String W(String b) {
         return new String(java.util.Base64.getDecoder().decode(b), java.nio.charset.StandardCharsets.UTF_8);
@@ -493,11 +560,35 @@ public class SdkTests {
 
         Regions.resolveGame(client, "PUB", 2);
         body = parse(api.lastRequest("discover.php").body);
-        eq("discovery_v2", body.get("capabilities").get(0).asText(), "v2 default capability declared");
-        eq(1, body.get("capabilities").size(), "v2 default capability count");
+        eq("discovery_v2", body.get("capabilities").get(0).asText(), "v2 default discovery capability declared");
+        eq("route_refresh", body.get("capabilities").get(1).asText(), "v2 default refresh capability declared");
+        eq(2, body.get("capabilities").size(), "v2 default capability count");
+
+        api.when("route.php",
+            "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}," +
+            "\"routing\":{\"version\":2,\"project_id\":42,\"allocation_revision\":7,\"expires_at\":\"2026-12-09T21:00:00Z\",\"mode\":\"compatibility\"," +
+            "\"primary\":{\"type\":\"home\",\"region\":\"eu\",\"eligible\":true},\"candidates\":[],\"capabilities\":[\"discovery_v2\",\"route_refresh\"]}," +
+            "\"refresh\":{\"presented_allocation_revision\":7,\"status\":\"current\"}}");
+        RouteRefreshResponse refreshed = Regions.refreshRoute(client, "PUB", 7);
+        RecordedRequest refreshRequest = api.lastRequest("route.php");
+        eq("POST", refreshRequest.method, "route refresh uses POST");
+        eq("PUB", refreshRequest.headers.get("x-api-token"), "route refresh sends key in header");
+        body = parse(refreshRequest.body);
+        eq(2, body.get("route_version").asInt(), "route refresh sends route_version");
+        eq(7, body.get("allocation_revision").asInt(), "route refresh presents generation");
+        eq("discovery_v2", body.get("capabilities").get(0).asText(), "route refresh default discovery capability declared");
+        eq("route_refresh", body.get("capabilities").get(1).asText(), "route refresh default refresh capability declared");
+        eq(2, body.get("capabilities").size(), "route refresh default capability count");
+        check(refreshed.getRouting() != null, "route refresh routing object exposed");
+        eq(7, refreshed.getRefresh().get("presented_allocation_revision").asInt(), "route refresh presented revision parsed");
+        eq("current", refreshed.getRefresh().get("status").asText(), "route refresh status parsed");
+        check(refreshed.supportsRouteCapability("ROUTE_REFRESH"), "route refresh capability helper case-insensitive");
+        check(!refreshed.supportsRouteCapability("typed_errors"), "route refresh does not enable unsupported echo");
     }
 
-    public static void main(String[] args) throws Exception {
+    static int runHarness() throws Exception {
+        passed = 0;
+        failed = 0;
         MockApi api = new MockApi();
         Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
 
@@ -511,6 +602,7 @@ public class SdkTests {
             testPollActionsTyped(api, client);
             testPollUpdatesTyped(api, client);
             testSubmitActionRequest(api, client);
+            testOperationIds(api, client);
             testBanPlayerWireValue(api, client);
             testCensorText(api, client);
             testLocalTextFilter();
@@ -523,7 +615,11 @@ public class SdkTests {
 
         System.out.println();
         System.out.println("=== " + passed + " passed, " + failed + " failed ===");
-        if (failed > 0) {
+        return failed;
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (runHarness() > 0) {
             System.exit(1);
         }
     }

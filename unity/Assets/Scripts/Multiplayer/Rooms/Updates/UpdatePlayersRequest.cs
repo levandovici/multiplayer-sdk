@@ -32,6 +32,7 @@ namespace Michitai.Multiplayer.Rooms.Updates
         /// Serialized JSON string of the update data (Unity mode).
         /// </summary>
         public string data_json;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new UpdatePlayersRequest.
@@ -40,12 +41,13 @@ namespace Michitai.Multiplayer.Rooms.Updates
         /// <param name="type">The type of update being sent.</param>
         /// <param name="dataJson">Serialized JSON string of the update data.</param>
         /// <param name="targetPlayerIds">Specific player IDs if target_players is specific.</param>
-        public UpdatePlayersRequest(ERoomTargetPlayers targetPlayers, string type, string dataJson = null, int[] targetPlayerIds = null)
+        public UpdatePlayersRequest(ERoomTargetPlayers targetPlayers, string type, string dataJson = null, int[] targetPlayerIds = null, string operationId = null)
         {
             this.target_players = targetPlayers.ToString().ToLower();
             this.target_players_ids = targetPlayerIds;
             this.type = type;
             this.data_json = dataJson;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

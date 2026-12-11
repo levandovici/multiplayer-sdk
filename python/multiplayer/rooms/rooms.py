@@ -7,6 +7,7 @@ from typing import Any, Optional, Type, TypeVar
 
 from .._serialization import from_dict
 from ..client import Client
+from ..operations import resolve_operation_id
 from .models import (
     CurrentRoomResponse,
     HeartbeatResponse,
@@ -51,6 +52,7 @@ class Rooms:
         realtime: bool = False,
         player_data: Any = None,
         rules: Any = None,
+        operation_id: Optional[str] = None,
     ) -> RoomCreateResponse:
         """Create a new game room.
 
@@ -74,6 +76,7 @@ class Rooms:
                 "realtime": realtime,
                 "player_data": player_data,
                 "rules": rules,
+                "operation_id": resolve_operation_id(operation_id),
             },
             RoomCreateResponse,
             player_token=player_token
@@ -105,18 +108,22 @@ class Rooms:
         password: Optional[str] = None,
         player_data: Any = None,
         join_token: Optional[str] = None,
+        operation_id: Optional[str] = None,
     ) -> RoomJoinResponse:
         """Join an existing game room.
 
         :param join_token: Optional invite join token — bypasses the password.
+        :param operation_id: Exactly-once operation key — reuse one stable ID
+            across your own retries and the server replays the committed join
+            instead of failing or duplicating. A fresh random ID is generated
+            per call when omitted.
         """
-        body = None
-        if password is not None or player_data is not None or join_token is not None:
-            body = {
-                "password": password,
-                "player_data": player_data,
-                "join_token": join_token,
-            }
+        body = {
+            "password": password,
+            "player_data": player_data,
+            "join_token": join_token,
+            "operation_id": resolve_operation_id(operation_id),
+        }
         return self._client.send(
             "POST",
             self._client.url(GAME_ROOM_JOIN.format(room_id=room_id)),

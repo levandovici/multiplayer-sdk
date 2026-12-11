@@ -16,14 +16,16 @@ namespace Michitai.Multiplayer.Matchmaking.Requests
         /// The action to take (approve or reject).
         /// </summary>
         public string action = EMatchmakingRequestAction.Approve.ToString().ToLower();
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new MatchmakingPermissionRequest.
         /// </summary>
         /// <param name="action">The action to take (approve or reject).</param>
-        public MatchmakingPermissionRequest(string action)
+        public MatchmakingPermissionRequest(string action, string operationId = null)
         {
             this.action = action;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

@@ -26,10 +26,11 @@ from .games import Games
 from .leaderboard import Leaderboard
 from .matchmaking import Matchmaking, MatchmakingRequests
 from .moderation import Moderation
+from .operations import OPERATION_ID_LENGTH, generate_operation_id
 from .players import BanTime, Players, is_banned
 from .regions import (
     DiscoverResponse, GameNodeResponse, RealtimeEndpoint, Regions, RouteCandidate,
-    RoutingDecision, ServiceNode, resolution_capabilities, supports_route_capability,
+    RoutingDecision, RouteRefresh, RouteRefreshResponse, ServiceNode, resolution_capabilities, supports_route_capability,
 )
 from .rooms import Rooms, RoomTargetPlayers
 from .rooms.actions import Actions, RoomActionStatus, RoomCompleteActionStatus
@@ -54,6 +55,8 @@ __all__ = [
     "Matchmaking",
     "MatchmakingRequests",
     "Moderation",
+    "OPERATION_ID_LENGTH",
+    "generate_operation_id",
     "Players",
     "BanTime",
     "is_banned",
@@ -72,7 +75,7 @@ __all__ = [
     "ServiceNode",
     "RealtimeEndpoint",
     "RouteCandidate",
-    "RoutingDecision",
+    "RoutingDecision", "RouteRefresh", "RouteRefreshResponse",
     "resolution_capabilities",
     "supports_route_capability",
     "__version__",

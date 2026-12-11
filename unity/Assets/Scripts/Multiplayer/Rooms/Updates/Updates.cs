@@ -27,7 +27,7 @@ namespace Michitai.Multiplayer.Rooms.Updates
         /// <returns>Task containing the update players response.</returns>
         public static Task<UpdatePlayersResponse> UpdatePlayersAsync<T>(Client client, string playerToken, UpdatePlayers<T> request, CancellationToken ct = default) where T : class, new()
             => client.Send<UpdatePlayersResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomUpdates),
-                new UpdatePlayersRequest(request.TargetPlayers, request.Type, JsonUtility.ToJson(request.Data), request.TargetPlayersIds), ct, playerToken: playerToken);
+                new UpdatePlayersRequest(request.TargetPlayers, request.Type, JsonUtility.ToJson(request.Data), request.TargetPlayersIds, request.OperationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Polls for updates that were sent to the current player.

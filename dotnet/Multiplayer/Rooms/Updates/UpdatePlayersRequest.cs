@@ -22,6 +22,8 @@ namespace Michitai.Multiplayer.Rooms.Updates
         private string Type { get; set; } = string.Empty;
         [JsonInclude]
         private T? Data { get; set; } = new();
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new UpdatePlayersRequest.
@@ -30,12 +32,13 @@ namespace Michitai.Multiplayer.Rooms.Updates
         /// <param name="type">The type of update.</param>
         /// <param name="data">The update data.</param>
         /// <param name="targetPlayersIds">Specific player IDs to send the update to.</param>
-        public UpdatePlayersRequest(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null)
+        public UpdatePlayersRequest(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null, string? operationId = null)
         {
             Target_players = targetPlayers.ToString().ToLower();
             Target_players_ids = targetPlayersIds;
             Type = type;
             Data = data;
+            Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

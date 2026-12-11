@@ -34,18 +34,28 @@ namespace Michitai.Multiplayer.Rooms.Actions
         public T? Request_data { get; private set; }
 
         /// <summary>
+        /// Exactly-once operation key. A fresh random ID is generated when the
+        /// request object is created, so retrying with the same object replays
+        /// the committed outcome instead of queueing a duplicate. Pass a stable
+        /// explicit ID to reuse across object instances.
+        /// </summary>
+        public string Operation_id { get; private set; }
+
+        /// <summary>
         /// Initializes a new SubmitAction request.
         /// </summary>
         /// <param name="targetPlayers">Which players to target with the action.</param>
         /// <param name="type">The type of action being submitted.</param>
         /// <param name="data">The request data for the action.</param>
         /// <param name="targetPlayersIds">Specific player IDs to target with the action.</param>
-        public SubmitAction(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null)
+        /// <param name="operationId">Exactly-once operation key — a fresh random ID is generated when null.</param>
+        public SubmitAction(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null, string? operationId = null)
         {
             Target_players = targetPlayers;
             Target_players_ids = targetPlayersIds;
             Action_type = type;
             Request_data = data;
+            Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

@@ -25,8 +25,8 @@ namespace Michitai.Multiplayer.Players
         /// <param name="playerData">Optional initial player data.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the player ID and private key token.</returns>
-        public static Task<PlayerRegisterResponse> RegisterPlayer<T>(Client client, string name, T playerData = null, CancellationToken ct = default) where T : class, new()
-            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData)), ct);
+        public static Task<PlayerRegisterResponse> RegisterPlayer<T>(Client client, string name, T playerData = null, string operationId = null, CancellationToken ct = default) where T : class, new()
+            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData), operationId: operationId), ct);
 
         /// <summary>
         /// Registers or logs in a player via a Steam auth ticket. Requires the
@@ -50,8 +50,8 @@ namespace Michitai.Multiplayer.Players
         /// the fresh provider ticket proves identity even after a reinstall. Never set automatically.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the player ID, private key token and steam_id.</returns>
-        public static Task<PlayerRegisterResponse> RegisterPlayerWithSteam<T>(Client client, string steamTicket, string steamIdentity = null, string name = null, T playerData = null, string playerToken = null, bool restore = false, CancellationToken ct = default) where T : class, new()
-            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData), steamTicket, steamIdentity, restore: restore), ct, playerToken: playerToken);
+        public static Task<PlayerRegisterResponse> RegisterPlayerWithSteam<T>(Client client, string steamTicket, string steamIdentity = null, string name = null, T playerData = null, string playerToken = null, bool restore = false, string operationId = null, CancellationToken ct = default) where T : class, new()
+            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData), steamTicket, steamIdentity, restore: restore, operationId: operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Registers or logs in a player via a Google Play Games Services
@@ -77,8 +77,8 @@ namespace Michitai.Multiplayer.Players
         /// the fresh provider ticket proves identity even after a reinstall. Never set automatically.</param>
         /// <param name="ct">Cancellation token for the async operation.</param>
         /// <returns>Response containing the player ID, private key token and google_player_id.</returns>
-        public static Task<PlayerRegisterResponse> RegisterPlayerWithGoogle<T>(Client client, string googleAuthCode, string googleIntegrityToken = null, string name = null, T playerData = null, string playerToken = null, bool restore = false, CancellationToken ct = default) where T : class, new()
-            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData), null, null, googleAuthCode, googleIntegrityToken, restore), ct, playerToken: playerToken);
+        public static Task<PlayerRegisterResponse> RegisterPlayerWithGoogle<T>(Client client, string googleAuthCode, string googleIntegrityToken = null, string name = null, T playerData = null, string playerToken = null, bool restore = false, string operationId = null, CancellationToken ct = default) where T : class, new()
+            => client.Send<PlayerRegisterResponse>(HttpMethod.Post, client.Url(Endpoints.GamePlayersRegister), new PlayerRegisterRequest(name, JsonUtility.ToJson(playerData), null, null, googleAuthCode, googleIntegrityToken, restore, operationId), ct, playerToken: playerToken);
 
         /// <summary>
         /// Authenticates a player using their private token and retrieves their data.

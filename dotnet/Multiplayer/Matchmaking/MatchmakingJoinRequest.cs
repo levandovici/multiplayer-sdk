@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,6 +21,8 @@ namespace Michitai.Multiplayer.Matchmaking
         private T? Player_data { get; set; }
         [JsonInclude]
         private string? Join_token { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new MatchmakingJoinRequest.
@@ -29,11 +31,12 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="playerData">Optional player data to include.</param>
         /// <param name="joinToken">Optional invite join token — bypasses the password
         /// and join_by_requests approval.</param>
-        public MatchmakingJoinRequest(string? password = null, T? playerData = null, string? joinToken = null)
+        public MatchmakingJoinRequest(string? password = null, T? playerData = null, string? joinToken = null, string? operationId = null)
         {
             this.Password = password;
             this.Player_data = playerData;
             this.Join_token = joinToken;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

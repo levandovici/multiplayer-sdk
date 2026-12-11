@@ -30,6 +30,8 @@ namespace Michitai.Multiplayer.Rooms
         private TPlayerData? Player_data { get; set; }
         [JsonInclude]
         private TRules? Rules { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new RoomCreateRequest.
@@ -42,7 +44,7 @@ namespace Michitai.Multiplayer.Rooms
         /// <param name="playerData">Optional player data to include.</param>
         /// <param name="rules">Optional room rules to include.</param>
         public RoomCreateRequest(string room_name, int max_players, string? password = null,
-            bool hostSwitch = false, bool realtime = false, TPlayerData? playerData = null, TRules? rules = null)
+            bool hostSwitch = false, bool realtime = false, TPlayerData? playerData = null, TRules? rules = null, string? operationId = null)
         {
             Room_name = room_name;
             Password = password;
@@ -51,6 +53,7 @@ namespace Michitai.Multiplayer.Rooms
             Realtime = realtime;
             Player_data = playerData;
             Rules = rules;
+            Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

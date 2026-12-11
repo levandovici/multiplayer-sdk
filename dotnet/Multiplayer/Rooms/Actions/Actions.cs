@@ -22,7 +22,7 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// <param name="ct">Cancellation token.</param>
         /// <returns>Task containing the action submission response.</returns>
         public static Task<ActionSubmitResponse> SubmitActionAsync<T>(Client client, string playerToken, SubmitAction<T> request, CancellationToken ct = default) where T : class, new()
-            => client.Send<ActionSubmitResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomActions), new ActionSubmitRequest<T>(request.Target_players, request.Action_type, request.Request_data, request.Target_players_ids), ct, playerToken: playerToken);
+            => client.Send<ActionSubmitResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomActions), new ActionSubmitRequest<T>(request.Target_players, request.Action_type, request.Request_data, request.Target_players_ids, request.Operation_id), ct, playerToken: playerToken);
 
         /// <summary>
         /// Polls for completed actions that were targeted to the current player.
@@ -60,6 +60,6 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// <returns>Task containing the action completion response.</returns>
         public static Task<ActionCompleteResponse> CompleteActionAsync<T>(Client client, string actionId, string playerToken,
             ActionComplete<T> request, CancellationToken ct = default) where T : class, new()
-            => client.Send<ActionCompleteResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.GameRoomActionComplete, actionId)), new ActionCompleteRequest<T>(request.Status, request.Response_data), ct, playerToken: playerToken);
+            => client.Send<ActionCompleteResponse>(HttpMethod.Post, client.Url(string.Format(Endpoints.GameRoomActionComplete, actionId)), new ActionCompleteRequest<T>(request.Status, request.Response_data, request.Operation_id), ct, playerToken: playerToken);
     }
 }

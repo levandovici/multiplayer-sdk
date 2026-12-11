@@ -22,6 +22,8 @@ namespace Michitai.Multiplayer.Rooms.Actions
         private string Action_type { get; set; } = string.Empty;
         [JsonInclude]
         private T? Request_data { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new ActionSubmitRequest.
@@ -30,12 +32,13 @@ namespace Michitai.Multiplayer.Rooms.Actions
         /// <param name="type">The type of action being submitted.</param>
         /// <param name="data">The request data for the action.</param>
         /// <param name="targetPlayersIds">Specific player IDs to target with the action.</param>
-        public ActionSubmitRequest(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null)
+        public ActionSubmitRequest(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null, string? operationId = null)
         {
             this.Target_players = targetPlayers.ToString().ToLower();
             this.Target_players_ids = targetPlayersIds;
             this.Action_type = type;
             this.Request_data = data;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

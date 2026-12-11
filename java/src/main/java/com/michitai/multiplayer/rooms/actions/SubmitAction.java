@@ -1,5 +1,7 @@
 package com.michitai.multiplayer.rooms.actions;
 
+import com.michitai.multiplayer.OperationIds;
+
 /**
  * Request parameters for submitting an action to players in a room.
  * Allows targeting specific players with typed action data.
@@ -11,12 +13,18 @@ public class SubmitAction<T> {
     private int[] targetPlayersIds;
     private String actionType;
     private T requestData;
+    private String operationId;
 
     public SubmitAction(ERoomTargetPlayers targetPlayers, String actionType, T requestData, int[] targetPlayersIds) {
+        this(targetPlayers, actionType, requestData, targetPlayersIds, null);
+    }
+
+    public SubmitAction(ERoomTargetPlayers targetPlayers, String actionType, T requestData, int[] targetPlayersIds, String operationId) {
         this.targetPlayers = targetPlayers;
         this.targetPlayersIds = targetPlayersIds;
         this.actionType = actionType;
         this.requestData = requestData;
+        this.operationId = OperationIds.resolve(operationId);
     }
 
     public SubmitAction(ERoomTargetPlayers targetPlayers, String actionType, T requestData) {
@@ -53,5 +61,22 @@ public class SubmitAction<T> {
 
     public void setRequestData(T requestData) {
         this.requestData = requestData;
+    }
+
+    /**
+     * Gets the exactly-once operation key. A fresh random ID is generated at
+     * construction, so retrying with the same object replays the committed
+     * outcome instead of duplicating the mutation.
+     */
+    public String getOperationId() {
+        return operationId;
+    }
+
+    /**
+     * Sets an explicit exactly-once operation key — use a stable value to
+     * retry the same logical operation across object instances.
+     */
+    public void setOperationId(String operationId) {
+        this.operationId = operationId;
     }
 }

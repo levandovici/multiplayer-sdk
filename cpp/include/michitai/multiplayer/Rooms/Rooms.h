@@ -3,6 +3,7 @@
 #include "../Client.h"
 #include "../ApiResponse.h"
 #include "../Types.h"
+#include "../OperationIds.h"
 #include <string>
 #include <vector>
 #include <optional>
@@ -362,12 +363,18 @@ public:
                                           bool hostSwitch = false,
                                           bool realtime = false,
                                           const std::optional<TPlayerData>& playerData = std::nullopt,
-                                          const std::optional<TRules>& rules = std::nullopt) {
+                                          const std::optional<TRules>& rules = std::nullopt,
+                                          const std::optional<std::string>& operationId = std::nullopt) {
         RoomCreateRequest<TPlayerData, TRules> request(roomName, maxPlayers, password,
                                                        hostSwitch, realtime, playerData, rules);
+        nlohmann::json body = request.toJson();
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical creation across timeouts or restarts; the replay returns
+        // the original room instead of creating a duplicate.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<RoomCreateResponse>(
             client.url(Endpoints::GameRoomCreate),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     
@@ -391,26 +398,24 @@ public:
                                       const std::string& roomId,
                                       const std::optional<std::string>& password = std::nullopt,
                                       const std::optional<T>& playerData = std::nullopt,
-                                      const std::optional<std::string>& joinToken = std::nullopt) {
+                                      const std::optional<std::string>& joinToken = std::nullopt,
+                                      const std::optional<std::string>& operationId = std::nullopt) {
         std::string endpoint = std::string(Endpoints::GameRoomJoin);
         size_t pos = endpoint.find("{0}");
         if (pos != std::string::npos) {
             endpoint.replace(pos, 3, roomId);
         }
-        
-        bool hasBody = password.has_value() || playerData.has_value() || joinToken.has_value();
-        if (hasBody) {
-            RoomJoinRequest<T> request(password, playerData, joinToken);
-            return client.post<RoomJoinResponse>(
-                client.url(endpoint),
-                request.toJson(), playerToken
-            );
-        } else {
-            return client.post<RoomJoinResponse>(
-                client.url(endpoint),
-                nlohmann::json{}, playerToken
-            );
-        }
+
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical join across timeouts or restarts; the replay returns the
+        // original outcome instead of double-joining.
+        RoomJoinRequest<T> request(password, playerData, joinToken);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = OperationIds::resolve(operationId);
+        return client.post<RoomJoinResponse>(
+            client.url(endpoint),
+            body, playerToken
+        );
     }
     
     /// Leaves the current game room.

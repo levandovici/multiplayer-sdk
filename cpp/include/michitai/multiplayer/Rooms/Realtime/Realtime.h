@@ -3,6 +3,7 @@
 #include "../../Client.h"
 #include "../../ApiResponse.h"
 #include "../../Types.h"
+#include "../../OperationIds.h"
 // UDP companion channel — plain BSD sockets on both platforms.
 // winsock2.h must precede anything that may pull in windows.h (curl).
 #ifdef _WIN32
@@ -270,9 +271,15 @@ public:
     /// @param client The API client instance
     /// @param playerToken The player's private authentication token
     /// @return Response containing the realtime token
-    static TokenResponse getToken(Client& client, const std::string& playerToken) {
+    static TokenResponse getToken(Client& client, const std::string& playerToken,
+                                   const std::optional<std::string>& operationId = std::nullopt) {
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical claim across timeouts; the replay returns the same session
+        // token instead of rotating it.
+        nlohmann::json body = nlohmann::json::object();
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<TokenResponse>(
-            client.url(Endpoints::RealtimeToken), nlohmann::json{}, playerToken
+            client.url(Endpoints::RealtimeToken), body, playerToken
         );
     }
 
@@ -296,7 +303,7 @@ public:
     bool isUdpConnected() const { return udpBound.load(); }
 
     /// Last measured UDP round-trip time in milliseconds (0 = unknown).
-    int lastUdpRttMs() const { return lastUdpRttMs.load(); }
+    int lastUdpRttMs() const { return lastUdpRttMs_.load(); }
 
     /// Connects to the realtime WebSocket server using the provided token.
     /// Sends X-Realtime-Token as a header (never in the URL).
@@ -305,10 +312,12 @@ public:
     bool connect(const std::string& realtimeToken) {
         disconnect();
 
-        curlVersionInfo* vinfo = curl_version_info(CURLVERSION_NOW);
+#ifdef CURL_VERSION_WS
+        curl_version_info_data* vinfo = curl_version_info(CURLVERSION_NOW);
         if (!(vinfo->features & CURL_VERSION_WS)) {
             return false; // curl built without WebSocket support
         }
+#endif
 
         CURL* handle = curl_easy_init();
         if (!handle) return false;
@@ -545,7 +554,7 @@ private:
     std::mutex udpMutex;
     std::atomic<bool> udpBound{false};
     std::atomic<uint32_t> udpSeq{0};
-    std::atomic<int> lastUdpRttMs{0};
+    std::atomic<int> lastUdpRttMs_{0};
 
     /// Winsock is a process-wide init on Windows; curl usually beats us
     /// to it, but don't rely on that.
@@ -670,7 +679,7 @@ private:
                         auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::system_clock::now().time_since_epoch()).count();
                         if (sent > 0) {
-                            lastUdpRttMs = static_cast<int>(
+                            lastUdpRttMs_ = static_cast<int>(
                                 std::max<int64_t>(0, nowMs - sent));
                         }
                     } catch (...) {}

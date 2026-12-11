@@ -3,6 +3,7 @@
 #include "../../Client.h"
 #include "../../ApiResponse.h"
 #include "../../Types.h"
+#include "../../OperationIds.h"
 #include <string>
 
 namespace michitai {
@@ -169,13 +170,19 @@ public:
         bool realtimeRoom = false,
         const std::optional<std::string>& password = std::nullopt,
         const std::optional<TPlayerData>& playerData = std::nullopt,
-        const std::optional<TRules>& rules = std::nullopt) {
+        const std::optional<TRules>& rules = std::nullopt,
+        const std::optional<std::string>& operationId = std::nullopt) {
         MatchmakingCreateRequest<TPlayerData, TRules> request(matchmakingName, maxPlayers, strictFull, true,
                                                                hostSwitch, canLeaveRoom, realtimeRoom,
                                                                password, playerData, rules);
+        nlohmann::json body = request.toJson();
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical creation across timeouts or restarts; the replay returns
+        // the original lobby instead of a duplicate.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<MatchmakingCreateResponse>(
             client.url(Endpoints::MatchmakingCreate),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     
@@ -186,7 +193,8 @@ public:
         const std::string& playerToken,
         const std::string& matchmakingId,
         const std::optional<T>& playerData = std::nullopt,
-        const std::optional<std::string>& password = std::nullopt) {
+        const std::optional<std::string>& password = std::nullopt,
+        const std::optional<std::string>& operationId = std::nullopt) {
         std::string endpoint = std::string(Endpoints::MatchmakingRequest);
         size_t pos = endpoint.find("{0}");
         if (pos != std::string::npos) {
@@ -205,6 +213,10 @@ public:
         if (password.has_value()) {
             body["password"] = password.value();
         }
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical request across timeouts; the replay returns the original
+        // request ID instead of a duplicate.
+        body["operation_id"] = OperationIds::resolve(operationId);
         return client.post<MatchmakingJoinRequestResponse>(
             client.url(endpoint),
             body, playerToken
@@ -216,8 +228,14 @@ public:
         Client& client,
         const std::string& playerToken,
         const std::string& requestId,
-        MatchmakingRequestAction action) {
+        MatchmakingRequestAction action,
+        const std::optional<std::string>& operationId = std::nullopt) {
         MatchmakingPermissionRequest request(action);
+        nlohmann::json body = request.toJson();
+        // Exactly-once operation key — pass a stable value to retry the same
+        // logical response across timeouts; the replay returns the original
+        // outcome even after the request was already processed.
+        body["operation_id"] = OperationIds::resolve(operationId);
         std::string endpoint = std::string(Endpoints::MatchmakingResponse);
         size_t pos = endpoint.find("{0}");
         if (pos != std::string::npos) {
@@ -225,7 +243,7 @@ public:
         }
         return client.post<MatchmakingPermissionResponse>(
             client.url(endpoint),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     

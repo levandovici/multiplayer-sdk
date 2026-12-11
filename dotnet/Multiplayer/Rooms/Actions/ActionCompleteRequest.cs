@@ -18,16 +18,19 @@ namespace Michitai.Multiplayer.Rooms.Actions
         private string Status { get; set; } = ERoomCompleteActionStatus.Completed.ToString().ToLower();
         [JsonInclude]
         private T? Response_data { get; set; }
+        [JsonInclude]
+        private string Operation_id { get; set; } = string.Empty;
 
         /// <summary>
         /// Initializes a new ActionCompleteRequest.
         /// </summary>
         /// <param name="status">The status of the action completion.</param>
         /// <param name="responseData">The response data to return with the completion.</param>
-        public ActionCompleteRequest(ERoomCompleteActionStatus status, T? responseData)
+        public ActionCompleteRequest(ERoomCompleteActionStatus status, T? responseData, string? operationId = null)
         {
             this.Status = status.ToString().ToLower();
             this.Response_data = responseData;
+            this.Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

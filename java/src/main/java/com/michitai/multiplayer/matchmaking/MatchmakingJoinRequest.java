@@ -1,6 +1,7 @@
 package com.michitai.multiplayer.matchmaking;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.michitai.multiplayer.OperationIds;
 
 /**
  * Request for joining a matchmaking lobby (direct join or join request).
@@ -15,15 +16,22 @@ public class MatchmakingJoinRequest {
 
     @JsonProperty("join_token")
     private String joinToken;
+    @JsonProperty("operation_id")
+    private String operationId;
 
     public MatchmakingJoinRequest(String password, String playerData) {
         this(password, playerData, null);
     }
 
     public MatchmakingJoinRequest(String password, String playerData, String joinToken) {
+        this(password, playerData, joinToken, null);
+    }
+
+    public MatchmakingJoinRequest(String password, String playerData, String joinToken, String operationId) {
         this.password = password;
         this.playerData = playerData;
         this.joinToken = joinToken;
+        this.operationId = OperationIds.resolve(operationId);
     }
 
     public String getPassword() {
@@ -51,5 +59,22 @@ public class MatchmakingJoinRequest {
 
     public void setJoinToken(String joinToken) {
         this.joinToken = joinToken;
+    }
+
+    /**
+     * Gets the exactly-once operation key. A fresh random ID is generated at
+     * construction, so retrying with the same object replays the committed
+     * outcome instead of duplicating the mutation.
+     */
+    public String getOperationId() {
+        return operationId;
+    }
+
+    /**
+     * Sets an explicit exactly-once operation key — use a stable value to
+     * retry the same logical operation across object instances.
+     */
+    public void setOperationId(String operationId) {
+        this.operationId = operationId;
     }
 }

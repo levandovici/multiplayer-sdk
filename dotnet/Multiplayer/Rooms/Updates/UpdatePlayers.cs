@@ -34,18 +34,28 @@ namespace Michitai.Multiplayer.Rooms.Updates
         public T? Data { get; private set; } = new();
 
         /// <summary>
+        /// Exactly-once operation key. A fresh random ID is generated when the
+        /// request object is created, so retrying with the same object replays
+        /// the committed outcome instead of queueing a duplicate. Pass a stable
+        /// explicit ID to reuse across object instances.
+        /// </summary>
+        public string Operation_id { get; private set; }
+
+        /// <summary>
         /// Initializes a new UpdatePlayers request.
         /// </summary>
         /// <param name="targetPlayers">Which players to send the update to.</param>
         /// <param name="type">The type of update.</param>
         /// <param name="data">The update data object.</param>
         /// <param name="targetPlayersIds">Specific player IDs to send the update to (required when targetPlayers is Specific).</param>
-        public UpdatePlayers(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null)
+        /// <param name="operationId">Exactly-once operation key — a fresh random ID is generated when null.</param>
+        public UpdatePlayers(ERoomTargetPlayers targetPlayers, string type, T? data = null, int[]? targetPlayersIds = null, string? operationId = null)
         {
             Target_players = targetPlayers;
             Target_players_ids = targetPlayersIds;
             Type = type;
             Data = data;
+            Operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

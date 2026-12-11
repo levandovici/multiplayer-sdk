@@ -1,5 +1,6 @@
 package com.michitai.multiplayer.rooms.updates;
 
+import com.michitai.multiplayer.OperationIds;
 import com.michitai.multiplayer.rooms.actions.ERoomTargetPlayers;
 
 /**
@@ -13,12 +14,18 @@ public class UpdatePlayers<T> {
     private int[] targetPlayersIds;
     private String type;
     private T data;
+    private String operationId;
 
     public UpdatePlayers(ERoomTargetPlayers targetPlayers, String type, T data, int[] targetPlayersIds) {
+        this(targetPlayers, type, data, targetPlayersIds, null);
+    }
+
+    public UpdatePlayers(ERoomTargetPlayers targetPlayers, String type, T data, int[] targetPlayersIds, String operationId) {
         this.targetPlayers = targetPlayers;
         this.targetPlayersIds = targetPlayersIds;
         this.type = type;
         this.data = data;
+        this.operationId = OperationIds.resolve(operationId);
     }
 
     public UpdatePlayers(ERoomTargetPlayers targetPlayers, String type, T data) {
@@ -55,5 +62,22 @@ public class UpdatePlayers<T> {
 
     public void setData(T data) {
         this.data = data;
+    }
+
+    /**
+     * Gets the exactly-once operation key. A fresh random ID is generated at
+     * construction, so retrying with the same object replays the committed
+     * outcome instead of duplicating the mutation.
+     */
+    public String getOperationId() {
+        return operationId;
+    }
+
+    /**
+     * Sets an explicit exactly-once operation key — use a stable value to
+     * retry the same logical operation across object instances.
+     */
+    public void setOperationId(String operationId) {
+        this.operationId = operationId;
     }
 }

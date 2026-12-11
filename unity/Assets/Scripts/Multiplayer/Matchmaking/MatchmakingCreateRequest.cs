@@ -63,6 +63,7 @@ namespace Michitai.Multiplayer.Matchmaking
         /// Serialized lobby rules (Unity mode).
         /// </summary>
         public string rules_json;
+        public string operation_id;
 
         /// <summary>
         /// Initializes a new MatchmakingCreateRequest.
@@ -78,7 +79,7 @@ namespace Michitai.Multiplayer.Matchmaking
         /// <param name="playerData">Serialized player data.</param>
         /// <param name="rulesJson">Serialized lobby rules.</param>
         public MatchmakingCreateRequest(string matchmakingName, int maxPlayers, bool strictFull,
-            bool joinByRequests, bool hostSwitch, bool canLeaveRoom, bool realtimeRoom, string password, string playerData, string rulesJson)
+            bool joinByRequests, bool hostSwitch, bool canLeaveRoom, bool realtimeRoom, string password, string playerData, string rulesJson, string operationId = null)
         {
             this.matchmaking_name = matchmakingName;
             this.max_players = maxPlayers;
@@ -90,6 +91,7 @@ namespace Michitai.Multiplayer.Matchmaking
             this.password = password;
             this.player_data_json = playerData;
             this.rules_json = rulesJson;
+            this.operation_id = OperationIds.Resolve(operationId);
         }
     }
 }

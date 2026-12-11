@@ -3,6 +3,7 @@
 #include "../../Client.h"
 #include "../../ApiResponse.h"
 #include "../../Types.h"
+#include "../../OperationIds.h"
 #include <string>
 #include <vector>
 #include <optional>
@@ -122,10 +123,17 @@ struct SubmitAction {
     std::string actionType;
     T data;
     std::vector<int> targetPlayerIds;
-    
-    SubmitAction(RoomTargetPlayers target, const std::string& type, const T& d, 
-                const std::vector<int>& ids = {})
-        : targetPlayers(target), actionType(type), data(d), targetPlayerIds(ids) {}
+    /// Exactly-once operation key. A fresh random ID is generated when the
+    /// request object is created, so retrying with the same object replays
+    /// the committed outcome instead of queueing a duplicate. Assign a stable
+    /// explicit ID to reuse across object instances.
+    std::string operationId;
+
+    SubmitAction(RoomTargetPlayers target, const std::string& type, const T& d,
+                const std::vector<int>& ids = {},
+                const std::optional<std::string>& opId = std::nullopt)
+        : targetPlayers(target), actionType(type), data(d), targetPlayerIds(ids),
+          operationId(OperationIds::resolve(opId)) {}
 };
 
 // ====================== RESPONSE TYPES ======================
@@ -254,9 +262,13 @@ template<typename T = nlohmann::json>
 struct ActionComplete {
     RoomCompleteActionStatus status;
     T responseData;
-    
-    ActionComplete(RoomCompleteActionStatus stat, const T& data)
-        : status(stat), responseData(data) {}
+    /// Exactly-once operation key — retrying with the same object replays the
+    /// committed outcome even after the action was already processed.
+    std::string operationId;
+
+    ActionComplete(RoomCompleteActionStatus stat, const T& data,
+                   const std::optional<std::string>& opId = std::nullopt)
+        : status(stat), responseData(data), operationId(OperationIds::resolve(opId)) {}
 };
 
 // ====================== ACTIONS CLASS ======================
@@ -269,11 +281,13 @@ public:
     static ActionSubmitResponse submitAction(Client& client,
                                             const std::string& playerToken,
                                             const SubmitAction<T>& action) {
-        ActionSubmitRequest<T> request(action.targetPlayers, action.actionType, 
+        ActionSubmitRequest<T> request(action.targetPlayers, action.actionType,
                                        action.data, action.targetPlayerIds);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = action.operationId;
         return client.post<ActionSubmitResponse>(
             client.url(Endpoints::GameRoomActions),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
     
@@ -302,6 +316,8 @@ public:
                                                  const std::string& playerToken,
                                                  const ActionComplete<T>& action) {
         ActionCompleteRequest<T> request(action.status, action.responseData);
+        nlohmann::json body = request.toJson();
+        body["operation_id"] = action.operationId;
         std::string endpoint = std::string(Endpoints::GameRoomActionComplete);
         size_t pos = endpoint.find("{0}");
         if (pos != std::string::npos) {
@@ -309,7 +325,7 @@ public:
         }
         return client.post<ActionCompleteResponse>(
             client.url(endpoint),
-            request.toJson(), playerToken
+            body, playerToken
         );
     }
 };
