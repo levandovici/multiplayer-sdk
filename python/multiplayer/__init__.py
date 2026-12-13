@@ -34,7 +34,14 @@ from .regions import (
 )
 from .rooms import Rooms, RoomTargetPlayers
 from .rooms.actions import Actions, RoomActionStatus, RoomCompleteActionStatus
-from .rooms.realtime import Realtime, RoomTargetPlayer
+from .rooms.realtime import (
+    Realtime,
+    RealtimeRecovery,
+    RealtimeRecoveryContext,
+    RealtimeRecoveryError,
+    RoomTargetPlayer,
+    realtime_server_url,
+)
 from .rooms.updates import Updates
 from .time import Time
 
@@ -66,7 +73,11 @@ __all__ = [
     "RoomActionStatus",
     "RoomCompleteActionStatus",
     "Realtime",
+    "RealtimeRecovery",
+    "RealtimeRecoveryContext",
+    "RealtimeRecoveryError",
     "RoomTargetPlayer",
+    "realtime_server_url",
     "Updates",
     "Time",
     "Regions",

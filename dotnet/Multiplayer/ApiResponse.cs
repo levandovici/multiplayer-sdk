@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace Michitai.Multiplayer
@@ -16,6 +17,14 @@ namespace Michitai.Multiplayer
         /// Indicates whether the API request was successful.
         /// </summary>
         public bool Success { get; set; }
+
+        /// <summary>
+        /// HTTP status code observed for the API response, when available.
+        /// This is transport evidence populated by the SDK client rather than
+        /// part of the response JSON.
+        /// </summary>
+        [JsonIgnore]
+        public int HttpStatusCode { get; set; }
 
         /// <summary>
         /// Error message if the request failed, null otherwise.

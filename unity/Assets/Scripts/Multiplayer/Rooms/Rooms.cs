@@ -127,6 +127,34 @@ namespace Michitai.Multiplayer.Rooms
             => client.Send<RoomKickResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomKick), new RoomKickRequest { player_id = playerId }, ct, playerToken: playerToken);
 
         /// <summary>
+        /// Writes the latest durable authoritative game-state checkpoint for
+        /// the current room (host only). The payload is opaque to the platform,
+        /// must serialize to at most 64 KiB of canonical JSON, and is written
+        /// through a required exactly-once operation receipt. Pass the last
+        /// durable sequence as expectedSeq for optimistic concurrency; use zero
+        /// when the room must not already have a checkpoint. Retrying the same
+        /// logical write requires the same operationId and replays the original
+        /// sequence/hash instead of writing twice.
+        /// </summary>
+        public static Task<RoomStateCheckpointWriteResponse> SaveRoomStateCheckpointAsync<T>(Client client, string playerToken, T state,
+            long? expectedSeq = null, string operationId = null, CancellationToken ct = default) where T : class, new()
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            return client.Send<RoomStateCheckpointWriteResponse>(HttpMethod.Post, client.Url(Endpoints.GameRoomStateCheckpoint),
+                new RoomStateCheckpointWriteRequest(JsonUtility.ToJson(state), operationId, expectedSeq), ct, playerToken: playerToken);
+        }
+
+        /// <summary>
+        /// Reads the latest durable game-state checkpoint for the current
+        /// room. Every room member may read it after reconnect/recovery; only
+        /// the host may write it. In-flight realtime traffic around a transport
+        /// close is not replayed, so this checkpoint is the authoritative
+        /// resynchronization point.
+        /// </summary>
+        public static Task<RoomStateCheckpointResponse> GetRoomStateCheckpointAsync(Client client, string playerToken, CancellationToken ct = default)
+            => client.Send<RoomStateCheckpointResponse>(HttpMethod.Get, client.Url(Endpoints.GameRoomStateCheckpoint), null, ct, playerToken: playerToken);
+
+        /// <summary>
         /// Updates the password for the game room (host only).
         /// Use empty string to remove the password.
         /// </summary>

@@ -132,15 +132,24 @@ namespace Michitai.Multiplayer
         /// <param name="ct">Cancellation token for async operation.</param>
         /// <param name="playerToken">Optional player token for player-scoped endpoints (sent as X-Game-Player-Token).</param>
         /// <param name="includePrivateToken">Send the admin X-Api-Private-Token header (admin endpoints only).</param>
+        /// <param name="extraHeaders">Endpoint-specific headers. Credentials must use headers, never URL parameters.</param>
         /// <returns>Deserialized API response of type T.</returns>
         internal async Task<T> Send<T>(HttpMethod method, string url, object body = null,
-            CancellationToken ct = default, string playerToken = null, bool includePrivateToken = false) where T : ApiResponse, new()
+            CancellationToken ct = default, string playerToken = null, bool includePrivateToken = false,
+            System.Collections.Generic.IReadOnlyDictionary<string, string> extraHeaders = null) where T : ApiResponse, new()
         {
             var req = new HttpRequestMessage(method, url);
             req.Headers.TryAddWithoutValidation("X-Api-Token", _apiToken);
             if (playerToken != null)
             {
                 req.Headers.TryAddWithoutValidation("X-Game-Player-Token", playerToken);
+            }
+            if (extraHeaders != null)
+            {
+                foreach (var header in extraHeaders)
+                {
+                    req.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
             }
             if (includePrivateToken)
             {

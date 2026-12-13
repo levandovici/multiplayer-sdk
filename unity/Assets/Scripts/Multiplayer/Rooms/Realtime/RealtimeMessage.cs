@@ -33,6 +33,10 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         public string client_type;
         public bool udp_enabled;
         public int udp_port;
+        // Ownership epoch observed at admission (0 = legacy unplaced room).
+        // Compare across a bounded recovery: an incremented epoch proves the
+        // room migrated while the migration window dropped in-flight traffic.
+        public int placement_epoch;
     }
 
     [System.Serializable]

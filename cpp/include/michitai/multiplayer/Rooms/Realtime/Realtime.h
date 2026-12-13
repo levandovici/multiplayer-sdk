@@ -19,7 +19,10 @@
 #include <atomic>
 #include <mutex>
 #include <chrono>
+#include <cmath>
 #include <cstring>
+#include <optional>
+#include <stdexcept>
 #include <curl/curl.h>
 
 #ifndef _WIN32
@@ -41,6 +44,7 @@ namespace realtime {
 
 namespace Endpoints {
     constexpr const char* RealtimeToken = "realtime.php/token";
+    constexpr const char* RealtimeResume = "realtime.php/resume";
 }
 
 // ====================== ENUMS ======================
@@ -98,6 +102,19 @@ struct RealtimeServerInfo {
         info.udpPort = j.value("udp_port", 0);
         return info;
     }
+};
+
+/// Migration evidence for a completed bounded realtime recovery. An
+/// incremented ownership epoch proves the room migrated to another worker
+/// while in-flight traffic in the close/migration window was dropped;
+/// applications must resynchronize authoritative game state after every
+/// recovery regardless, because even a same-owner close loses in-flight
+/// messages.
+struct RecoveryMigration {
+    bool available = false;
+    int epochBefore = 0;  // 0 = legacy unplaced room or unknown
+    int epochAfter = 0;
+    bool migrated = false;
 };
 
 /// Information about the sender of a realtime message
@@ -212,22 +229,132 @@ struct TokenResponse : public ApiResponse {
     std::string token;
     PlayerInfo playerInfo;
     RealtimeServerInfo realtimeServer;
-    
+    /// Scoped realtime recovery credential (empty when the server does not issue one)
+    std::string resumeToken;
+    /// Scoped credential lifetime in seconds
+    long resumeExpiresIn = 0;
+    /// Typed failure code for error responses (e.g. invalid_resume_token)
+    std::string code;
+    /// Server retry pacing evidence in seconds, zero when absent
+    double retryAfter = 0;
+
     static TokenResponse fromJson(const nlohmann::json& j) {
         TokenResponse response;
         response.success = j.value("success", false);
         response.error = j.value("error", "");
         response.token = j.value("token", "");
-        
+        response.resumeToken = j.value("resume_token", "");
+        response.resumeExpiresIn = j.value("resume_expires_in", 0L);
+        response.code = j.value("code", "");
+        response.retryAfter = j.value("retry_after", 0.0);
+
         if (j.contains("player_info")) {
             response.playerInfo = PlayerInfo::fromJson(j["player_info"]);
         }
-        
+
         if (j.contains("realtime_server")) {
             response.realtimeServer = RealtimeServerInfo::fromJson(j["realtime_server"]);
         }
-        
+
         return response;
+    }
+};
+
+// ====================== RECOVERY TYPES ======================
+
+/// Classified realtime recovery failure evidence. Credential, conflict and
+/// malformed-response failures are terminal and stop the bounded loop
+/// immediately; transport and temporary handoff failures consume the retry
+/// budget. retryAfter carries server pacing evidence in seconds.
+struct RecoveryError {
+    std::string message;
+    std::string code;
+    long httpStatus = 0;
+    double retryAfter = 0;
+    bool terminal = false;
+};
+
+/// Evidence handed to a custom recovery resume callback for one bounded
+/// attempt. Close metadata is diagnostic only — recovery never depends on a
+/// specific close code because runtimes may not surface it.
+struct RealtimeRecoveryContext {
+    int attempt = 0;
+    std::string playerToken;
+    std::string resumeToken;
+    int closeCode = 0;
+    std::string closeReason;
+};
+
+/// Opt-in bounded realtime transport recovery configuration.
+///
+/// Provide either the built-in scoped realtime.php/resume exchange
+/// (client, player token and resume token) or a custom callback receiving
+/// a RealtimeRecoveryContext. The first attempt is immediate; later attempts
+/// use exponential backoff bounded by maxDelayMs. The client pointer is
+/// non-owning — it must outlive any Realtime using this configuration.
+struct RealtimeRecovery {
+    using ResumeCallback = std::function<TokenResponse(const RealtimeRecoveryContext&)>;
+
+    static constexpr int DefaultMaxAttempts = 5;
+    static constexpr int DefaultBaseDelayMs = 500;
+    static constexpr int DefaultMaxDelayMs = 5000;
+
+    Client* client = nullptr;
+    ResumeCallback callback;
+    std::string playerToken;
+    std::string resumeToken;
+    int maxAttempts = DefaultMaxAttempts;
+    int baseDelayMs = DefaultBaseDelayMs;
+    int maxDelayMs = DefaultMaxDelayMs;
+    bool rebindUdp = true;
+
+    /// Create recovery backed by the built-in scoped realtime.php/resume exchange.
+    static RealtimeRecovery withResumeExchange(Client& client, const std::string& playerToken,
+                                               const std::string& resumeToken,
+                                               int maxAttempts = DefaultMaxAttempts,
+                                               int baseDelayMs = DefaultBaseDelayMs,
+                                               int maxDelayMs = DefaultMaxDelayMs,
+                                               bool rebindUdp = true) {
+        validate(maxAttempts, baseDelayMs, maxDelayMs);
+        if (playerToken.empty()) throw std::invalid_argument("playerToken is required");
+        if (resumeToken.empty()) throw std::invalid_argument("resumeToken is required");
+        RealtimeRecovery r;
+        r.client = &client;
+        r.playerToken = playerToken;
+        r.resumeToken = resumeToken;
+        r.maxAttempts = maxAttempts;
+        r.baseDelayMs = baseDelayMs;
+        r.maxDelayMs = maxDelayMs;
+        r.rebindUdp = rebindUdp;
+        return r;
+    }
+
+    /// Create recovery backed by an application-supplied resume callback.
+    static RealtimeRecovery withCallback(ResumeCallback callback,
+                                         int maxAttempts = DefaultMaxAttempts,
+                                         int baseDelayMs = DefaultBaseDelayMs,
+                                         int maxDelayMs = DefaultMaxDelayMs,
+                                         bool rebindUdp = true) {
+        validate(maxAttempts, baseDelayMs, maxDelayMs);
+        if (!callback) throw std::invalid_argument("callback is required");
+        RealtimeRecovery r;
+        r.callback = std::move(callback);
+        r.maxAttempts = maxAttempts;
+        r.baseDelayMs = baseDelayMs;
+        r.maxDelayMs = maxDelayMs;
+        r.rebindUdp = rebindUdp;
+        return r;
+    }
+
+    static void validate(int maxAttempts, int baseDelayMs, int maxDelayMs) {
+        if (maxAttempts < 1 || maxAttempts > 20)
+            throw std::invalid_argument("maxAttempts must be from 1 through 20");
+        if (baseDelayMs < 0 || baseDelayMs > 10000)
+            throw std::invalid_argument("baseDelayMs must be from 0 through 10000 milliseconds");
+        if (maxDelayMs < 0 || maxDelayMs > 60000)
+            throw std::invalid_argument("maxDelayMs must be from 0 through 60000 milliseconds");
+        if (maxDelayMs < baseDelayMs)
+            throw std::invalid_argument("maxDelayMs must be at least the base delay");
     }
 };
 
@@ -254,13 +381,33 @@ public:
     /// Callback type for disconnect events
     using DisconnectedCallback = std::function<void()>;
 
+    /// Callback type for recovery attempt events — (attempt, delayMs, haveError, error)
+    using ReconnectingCallback = std::function<void(int, int, const RecoveryError*)>;
+
+    /// Callback type for successful recovery — (resumed credentials, attempt)
+    using RecoveredCallback = std::function<void(const TokenResponse&, int)>;
+
+    /// Callback type for bounded recovery exhaustion — (last error, attempts made)
+    using RecoveryFailedCallback = std::function<void(const RecoveryError&, int)>;
+
+    /// Callback type for non-fatal diagnostics
+    using ErrorCallback = std::function<void(const std::string&)>;
+
     /// Constructor
     /// @param realtimeWebSocketUrl The WebSocket server URL (default: "wss://realtime.michitai.com")
-    Realtime(const std::string& realtimeWebSocketUrl = "wss://realtime.michitai.com")
-        : realtimeWebSocketUrl(realtimeWebSocketUrl) {}
+    /// @param recovery Optional bounded scoped-credential recovery configuration
+    Realtime(const std::string& realtimeWebSocketUrl = "wss://realtime.michitai.com",
+             std::optional<RealtimeRecovery> recovery = std::nullopt)
+        : realtimeWebSocketUrl(realtimeWebSocketUrl), recovery_(std::move(recovery)) {}
 
     ~Realtime() {
-        disconnect();
+        // Cancellation is observed within one backoff/connect quantum; join
+        // before touching the transport so the loop cannot tear down sockets
+        // concurrently with the destructor.
+        cancelRecovery();
+        sessionEpoch.fetch_add(1);
+        if (recoveryThread.joinable()) recoveryThread.join();
+        disconnectTransport();
     }
 
     // Non-copyable — owns a socket + threads.
@@ -281,6 +428,49 @@ public:
         return client.post<TokenResponse>(
             client.url(Endpoints::RealtimeToken), body, playerToken
         );
+    }
+
+    /// Exchanges a scoped realtime resume credential for a fresh connect window.
+    /// The player token uses the normal player header while the scoped secret
+    /// travels only in X-Realtime-Resume-Token. The exchange is idempotent
+    /// and normally returns the same connect/resume secrets with current
+    /// placement-aware relay coordinates.
+    static TokenResponse resume(Client& client, const std::string& playerToken,
+                                const std::string& resumeToken) {
+        nlohmann::json body = nlohmann::json::object();
+        std::map<std::string, std::string> extra{
+            {"X-Realtime-Resume-Token", resumeToken}
+        };
+        return client.post<TokenResponse>(
+            client.url(Endpoints::RealtimeResume), body, playerToken, false, extra
+        );
+    }
+
+    /// Builds the WebSocket base URL advertised in a token/resume response.
+    /// Placement-aware rooms may live on a numbered worker rather than the
+    /// compatibility realtime host, so clients should use these coordinates
+    /// for the initial connection as well as recovery.
+    static std::string realtimeServerUrl(const RealtimeServerInfo& serverInfo,
+                                         const std::string& fallback = "wss://realtime.michitai.com") {
+        if (serverInfo.host.empty()) return fallback;
+        std::string protocol = serverInfo.protocol;
+        for (auto& c : protocol) c = static_cast<char>(::tolower(c));
+        if (protocol != "ws" && protocol != "wss") protocol = "wss";
+        int port = serverInfo.port;
+        if (port <= 0 || port > 65535) port = protocol == "wss" ? 443 : 80;
+        return protocol + "://" + serverInfo.host + ":" + std::to_string(port);
+    }
+
+    /// True while the bounded recovery loop is active.
+    bool isRecovering() const { return recovering.load(); }
+
+    /// Migration evidence for the last completed recovery (check
+    /// `available`). Authoritative state must be resynchronized after every
+    /// recovery — in-flight traffic during the close/migration window is not
+    /// replayed.
+    RecoveryMigration getLastRecoveryMigration() const {
+        std::lock_guard<std::mutex> g(migrationMutex);
+        return lastRecoveryMigration;
     }
 
     /// Constructs a WebSocket URL from server info
@@ -307,11 +497,22 @@ public:
 
     /// Connects to the realtime WebSocket server using the provided token.
     /// Sends X-Realtime-Token as a header (never in the URL).
+    /// A manual connect is application intervention: it cancels any active
+    /// recovery loop and starts a fresh session generation.
     /// @param realtimeToken The realtime authentication token
     /// @return True if the WS handshake succeeded, false otherwise
     bool connect(const std::string& realtimeToken) {
-        disconnect();
+        cancelRecovery();
+        disconnectTransport();
+        uint64_t session = sessionEpoch.fetch_add(1) + 1;
+        return connectOnce(realtimeToken, realtimeWebSocketUrl, session);
+    }
 
+private:
+    /// Opens one socket generation without touching recovery state. The
+    /// generation fence inside drops the socket when a newer session or a
+    /// manual intervention superseded it during the blocking handshake.
+    bool connectOnce(const std::string& realtimeToken, const std::string& wsUrl, uint64_t session) {
 #ifdef CURL_VERSION_WS
         curl_version_info_data* vinfo = curl_version_info(CURLVERSION_NOW);
         if (!(vinfo->features & CURL_VERSION_WS)) {
@@ -322,7 +523,7 @@ public:
         CURL* handle = curl_easy_init();
         if (!handle) return false;
 
-        std::string url = realtimeWebSocketUrl;
+        std::string url = wsUrl;
         url += (url.find('?') == std::string::npos) ? "?client=json" : "&client=json";
 
         struct curl_slist* headers = nullptr;
@@ -350,14 +551,22 @@ public:
             return false;
         }
 
+        if (session != sessionEpoch.load()) {
+            // A newer session superseded this one during the handshake.
+            curl_slist_free_all(headers);
+            curl_easy_cleanup(handle);
+            return false;
+        }
+
         curl = handle;
         curlHeaders = headers;
         socketFd = sock;
         token = realtimeToken;
+        activeSession = session;
         running = true;
         connected = true;
 
-        readerThread = std::thread(&Realtime::listenForMessages, this);
+        readerThread = std::thread(&Realtime::listenForMessages, this, session);
         heartbeatThread = std::thread([this] {
             while (running.load()) {
                 for (int i = 0; i < 20 && running.load(); ++i) {
@@ -371,6 +580,7 @@ public:
         return true;
     }
 
+public:
     /// Sends a message to the specified players via WebSocket
     /// @param target The target players (All, Host, Others, Specific)
     /// @param command The command/type of the message
@@ -481,8 +691,18 @@ public:
         return sent == static_cast<int>(packet.size());
     }
 
-    /// Disconnects from the server and cleans up both channels
+    /// Disconnects intentionally and cancels any bounded recovery loop.
     void disconnect() {
+        cancelRecovery();
+        sessionEpoch.fetch_add(1);
+        disconnectTransport();
+    }
+
+private:
+    /// Tears down the current transport generation without touching recovery
+    /// state. Safe to call with no active session.
+    void disconnectTransport() {
+        connectReadyGen = 0;
         udpBound = false;
         {
             // Closing the socket unblocks udpReadLoop's recv.
@@ -494,16 +714,27 @@ public:
         }
         if (udpReaderThread.joinable()) udpReaderThread.join();
 
-        if (running.exchange(false)) {
-            {
-                std::lock_guard<std::mutex> lk(ioMutex);
-                if (curl) {
-                    size_t sent = 0;
-                    curl_ws_send(curl, "", 0, &sent, 0, CURLWS_CLOSE);
-                }
+        running = false;
+        {
+            std::lock_guard<std::mutex> lk(ioMutex);
+            if (curl) {
+                size_t sent = 0;
+                curl_ws_send(curl, "", 0, &sent, 0, CURLWS_CLOSE);
             }
-            if (readerThread.joinable()) readerThread.join();
-            if (heartbeatThread.joinable()) heartbeatThread.join();
+        }
+        // Joins must not be conditional on the running flag: the reader
+        // clears it itself when the peer closes, and skipping the join would
+        // leave a joinable thread object that terminates the process on
+        // reassignment. A teardown triggered from inside a socket callback
+        // runs on the reader thread itself — detach there instead of
+        // self-joining; the thread is already at its tail.
+        if (readerThread.joinable()) {
+            if (readerThread.get_id() == std::this_thread::get_id()) readerThread.detach();
+            else readerThread.join();
+        }
+        if (heartbeatThread.joinable()) {
+            if (heartbeatThread.get_id() == std::this_thread::get_id()) heartbeatThread.detach();
+            else heartbeatThread.join();
         }
         {
             std::lock_guard<std::mutex> lk(ioMutex);
@@ -511,8 +742,11 @@ public:
             if (curl) { curl_easy_cleanup(curl); curl = nullptr; }
         }
         connected = false;
+        connectionId_.clear();
+        serverUdpPort = 0;
     }
 
+public:
     /// Sets the callback for receive events
     /// @param callback The function to call when a message is received
     void setReceiveCallback(ReceiveCallback callback) {
@@ -531,6 +765,27 @@ public:
         onDisconnected = std::move(callback);
     }
 
+    /// Sets the recovery attempt lifecycle callback.
+    void setReconnectingCallback(ReconnectingCallback callback) {
+        onReconnecting = std::move(callback);
+    }
+
+    /// Sets the successful recovery callback. Use it — not the connected
+    /// callback — to distinguish a completed bounded recovery cycle.
+    void setRecoveredCallback(RecoveredCallback callback) {
+        onRecovered = std::move(callback);
+    }
+
+    /// Sets the bounded recovery exhaustion callback.
+    void setRecoveryFailedCallback(RecoveryFailedCallback callback) {
+        onRecoveryFailed = std::move(callback);
+    }
+
+    /// Sets the non-fatal diagnostics callback.
+    void setErrorCallback(ErrorCallback callback) {
+        onError = std::move(callback);
+    }
+
 private:
     std::string realtimeWebSocketUrl;
     std::string token;
@@ -546,9 +801,25 @@ private:
     ConnectedCallback onConnected;
     DisconnectedCallback onDisconnected;
 
+    // Recovery state
+    std::optional<RealtimeRecovery> recovery_;
+    std::atomic<uint64_t> sessionEpoch{0};
+    std::atomic<uint64_t> recoveryEpoch{0};
+    std::atomic<uint64_t> activeSession{0};
+    std::atomic<uint64_t> connectReadyGen{0};
+    std::atomic<bool> recovering{false};
+    std::thread recoveryThread;
+    ReconnectingCallback onReconnecting;
+    RecoveredCallback onRecovered;
+    RecoveryMigration lastRecoveryMigration;
+    mutable std::mutex migrationMutex;
+    RecoveryFailedCallback onRecoveryFailed;
+    ErrorCallback onError;
+
     // UDP companion channel state
     std::string connectionId_;
     int serverUdpPort = 0;
+    std::atomic<int> placementEpoch{0};
     SOCKET udpSocket = INVALID_SOCKET;
     std::thread udpReaderThread;
     std::mutex udpMutex;
@@ -707,8 +978,10 @@ private:
 
     /// Receive loop: collects (possibly fragmented) text messages, invokes
     /// onReceive for "receive" events. Runs on readerThread.
-    void listenForMessages() {
+    void listenForMessages(uint64_t listenerSession) {
         std::string buffer;
+        int closeCode = 0;
+        std::string closeReason;
         while (running.load()) {
             if (!waitReadable(500)) continue;
 
@@ -723,7 +996,16 @@ private:
                 if (res != CURLE_OK) break;
             }
 
-            if (meta->flags & CURLWS_CLOSE) break;
+            if (meta->flags & CURLWS_CLOSE) {
+                if (received >= 2) {
+                    closeCode = (static_cast<uint8_t>(chunk[0]) << 8)
+                        | static_cast<uint8_t>(chunk[1]);
+                }
+                if (received > 2) {
+                    closeReason.assign(chunk + 2, received - 2);
+                }
+                break;
+            }
             if (meta->flags & (CURLWS_TEXT | CURLWS_CONT | CURLWS_BINARY)) {
                 buffer.append(chunk, received);
                 if (meta->bytesleft == 0) {
@@ -734,8 +1016,251 @@ private:
         }
 
         connected = false;
+        // disconnectTransport clears running before tearing down, so a reader
+        // that exits while running is still set saw an unexpected close.
+        bool intentional = !running.load();
         running = false;
+        uint64_t session = listenerSession;
+        bool stale = session != sessionEpoch.load() || session == 0;
+        bool established = !connectionId_.empty();
+        bool restoreUdp;
+        {
+            std::lock_guard<std::mutex> g(udpMutex);
+            restoreUdp = udpBound.load() || udpSocket != INVALID_SOCKET;
+        }
+        int epochBefore = placementEpoch;
         if (onDisconnected) onDisconnected();
+        if (!stale && !intentional && established && recovery_.has_value()) {
+            startRecovery(closeCode, closeReason, restoreUdp, epochBefore);
+        }
+    }
+
+    // ====================== RECOVERY IMPLEMENTATION ======================
+
+    void cancelRecovery() {
+        recoveryEpoch.fetch_add(1);
+        recovering = false;
+    }
+
+    bool recoveryIsCurrent(uint64_t epoch) const {
+        return epoch == recoveryEpoch.load();
+    }
+
+    void startRecovery(int closeCode, const std::string& closeReason, bool restoreUdp, int epochBefore = 0) {
+        if (!recovery_.has_value() || recovering.load()) return;
+        uint64_t epoch = recoveryEpoch.fetch_add(1) + 1;
+        recovering = true;
+        // A prior recovery thread must have finished before its slot is reused;
+        // startRecovery never runs on the recovery thread itself.
+        if (recoveryThread.joinable()) recoveryThread.join();
+        recoveryThread = std::thread([this, epoch, closeCode, closeReason, restoreUdp, epochBefore] {
+            recoverLoop(epoch, closeCode, closeReason, restoreUdp, epochBefore);
+        });
+    }
+
+    /// Bounded resume/connect loop. Runs on recoveryThread; every blocking
+    /// step re-checks the generation fence so manual intervention wins.
+    void recoverLoop(uint64_t epoch, int closeCode, const std::string& closeReason, bool restoreUdp, int epochBefore = 0) {
+        RecoveryError lastError;
+        bool haveError = false;
+        int attemptsMade = 0;
+        for (int attempt = 1; attempt <= recovery_->maxAttempts; ++attempt) {
+            if (!recoveryIsCurrent(epoch)) goto done;
+
+            {
+                int delayMs = recoveryDelayMs(attempt, haveError ? lastError.retryAfter : 0.0);
+                emitReconnecting(attempt, delayMs, haveError ? &lastError : nullptr);
+                if (!sleepInterruptibly(delayMs, epoch)) goto done;
+            }
+            attemptsMade = attempt;
+
+            {
+                RecoveryError error;
+                TokenResponse credentials;
+                if (!resumeRecovery(attempt, closeCode, closeReason, credentials, error)) {
+                    lastError = error;
+                    haveError = true;
+                    if (error.terminal) break;
+                    continue;
+                }
+                if (!recoveryIsCurrent(epoch)) goto done;
+
+                std::string serverUrl = realtimeServerUrl(credentials.realtimeServer, "");
+                if (!serverUrl.empty()) realtimeWebSocketUrl = serverUrl;
+
+                disconnectTransport();
+                uint64_t session = sessionEpoch.fetch_add(1) + 1;
+                bool connectedNow = connectOnce(credentials.token, realtimeWebSocketUrl, session);
+                if (!recoveryIsCurrent(epoch)) goto done;
+                if (!connectedNow || !connected.load()) {
+                    lastError = RecoveryError{"Replacement realtime connection failed", "", 0, 0, false};
+                    haveError = true;
+                    continue;
+                }
+
+                if (!waitConnectionReady(session, 2000, epoch)) {
+                    if (!recoveryIsCurrent(epoch)) goto done;
+                    sessionEpoch.fetch_add(1);
+                    disconnectTransport();
+                    lastError = RecoveryError{"Timed out waiting for realtime session recovery", "", 0, 0, false};
+                    haveError = true;
+                    continue;
+                }
+                if (!recoveryIsCurrent(epoch)) goto done;
+
+                if (restoreUdp && recovery_->rebindUdp) {
+                    if (!connectUdp()) {
+                        emitError("UDP rebind failed — continuing over WebSocket");
+                    }
+                }
+
+                if (!recoveryIsCurrent(epoch)) goto done;
+                if (!connected.load()) {
+                    lastError = RecoveryError{"Recovered realtime connection closed", "", 0, 0, false};
+                    haveError = true;
+                    continue;
+                }
+                // An incremented ownership epoch proves the room migrated
+                // while the migration window dropped in-flight traffic.
+                // Even without migration the close itself loses in-flight
+                // messages, so applications must resync authoritative state
+                // after every recovery.
+                {
+                    int epochAfter = placementEpoch;
+                    RecoveryMigration migration;
+                    migration.epochBefore = epochBefore;
+                    migration.epochAfter = epochAfter;
+                    migration.migrated = epochBefore > 0 && epochAfter > 0 && epochAfter != epochBefore;
+                    migration.available = true;
+                    std::lock_guard<std::mutex> mg(migrationMutex);
+                    lastRecoveryMigration = migration;
+                }
+                emitRecovered(credentials, attempt);
+                goto done;
+            }
+        }
+
+        if (recoveryIsCurrent(epoch)) {
+            if (!haveError) {
+                lastError = RecoveryError{"Realtime recovery failed", "", 0, 0, false};
+            }
+            emitRecoveryFailed(lastError, attemptsMade);
+        }
+
+    done:
+        if (recoveryIsCurrent(epoch)) {
+            recovering = false;
+        }
+    }
+
+    /// Resume exchange plus terminal classification. Returns true and fills
+    /// credentials on success; otherwise fills error evidence.
+    bool resumeRecovery(int attempt, int closeCode, const std::string& closeReason,
+                        TokenResponse& out, RecoveryError& error) {
+        RealtimeRecoveryContext context;
+        context.attempt = attempt;
+        context.playerToken = recovery_->playerToken;
+        context.resumeToken = recovery_->resumeToken;
+        context.closeCode = closeCode;
+        context.closeReason = closeReason;
+
+        TokenResponse response;
+        try {
+            if (recovery_->callback) {
+                response = recovery_->callback(context);
+            } else {
+                response = Realtime::resume(*recovery_->client, recovery_->playerToken,
+                                            recovery_->resumeToken);
+            }
+        } catch (const std::exception& ex) {
+            error = RecoveryError{std::string("Realtime resume failed: ") + ex.what(), "", 0, 0, false};
+            return false;
+        } catch (...) {
+            error = RecoveryError{"Realtime resume failed: unknown error", "", 0, 0, false};
+            return false;
+        }
+
+        if (response.success && !response.token.empty()) {
+            if (!response.resumeToken.empty()) {
+                recovery_->resumeToken = response.resumeToken;
+            }
+            out = response;
+            return true;
+        }
+
+        std::string code = !response.code.empty() ? response.code
+            : (response.success ? "invalid_resume_response" : "unknown_resume_error");
+        std::string detail = !response.error.empty() ? response.error
+            : "Realtime resume did not return a connect token";
+        bool terminal = code == "invalid_resume_response"
+            || code == "invalid_resume_token" || code == "session_revoked"
+            || code == "operation_conflict" || code == "operation_invalid"
+            || response.httpStatus == 400 || response.httpStatus == 401
+            || response.httpStatus == 403 || response.httpStatus == 404
+            || response.httpStatus == 409;
+        error = RecoveryError{
+            "Realtime resume failed: " + detail,
+            code, response.httpStatus, response.retryAfter, terminal
+        };
+        return false;
+    }
+
+    int recoveryDelayMs(int attempt, double retryAfter) const {
+        if (attempt <= 1) return 0;
+        double exponential = recovery_->baseDelayMs * std::pow(2.0, attempt - 2);
+        int delay = static_cast<int>((std::min)(static_cast<double>(recovery_->maxDelayMs), exponential));
+        if (retryAfter > 0) {
+            int retryAfterMs = static_cast<int>(std::ceil(retryAfter * 1000));
+            delay = (std::max)(delay, (std::min)(recovery_->maxDelayMs, retryAfterMs));
+        }
+        return delay;
+    }
+
+    /// Sleeps in small increments so recovery cancellation is observed promptly.
+    bool sleepInterruptibly(int delayMs, uint64_t epoch) {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(delayMs);
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (!recoveryIsCurrent(epoch)) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        }
+        return recoveryIsCurrent(epoch);
+    }
+
+    /// Waits for the replacement session's realtime connected payload.
+    bool waitConnectionReady(uint64_t session, int timeoutMs, uint64_t epoch) {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (!recoveryIsCurrent(epoch)) return false;
+            if (connectReadyGen.load() == session) {
+                return session == sessionEpoch.load() && connected.load() && !connectionId_.empty();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return false;
+    }
+
+    void emitReconnecting(int attempt, int delayMs, const RecoveryError* error) {
+        if (onReconnecting) {
+            try { onReconnecting(attempt, delayMs, error); } catch (...) {}
+        }
+    }
+
+    void emitRecovered(const TokenResponse& credentials, int attempt) {
+        if (onRecovered) {
+            try { onRecovered(credentials, attempt); } catch (...) {}
+        }
+    }
+
+    void emitRecoveryFailed(const RecoveryError& error, int attempts) {
+        if (onRecoveryFailed) {
+            try { onRecoveryFailed(error, attempts); } catch (...) {}
+        }
+    }
+
+    void emitError(const std::string& message) {
+        if (onError) {
+            try { onError(message); } catch (...) {}
+        }
     }
 
     void handleIncoming(const std::string& text) {
@@ -750,6 +1275,9 @@ private:
             const auto& d = j["data"];
             connectionId_ = d.value("connection_id", "");
             serverUdpPort = d.value("udp_port", 0);
+            placementEpoch = d.contains("placement_epoch") && d["placement_epoch"].is_number()
+                ? d["placement_epoch"].get<int>() : 0;
+            connectReadyGen = activeSession.load();
         } else if (type == "receive" && onReceive) {
             RealtimeMessage msg = RealtimeMessage::fromJson(j);
             onReceive(msg.command, msg.data, msg.sender);

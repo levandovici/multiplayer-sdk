@@ -613,9 +613,11 @@ public class SdkTests {
             api.stop();
         }
 
+        int recoveryFailed = RealtimeRecoveryTests.runHarness();
+
         System.out.println();
-        System.out.println("=== " + passed + " passed, " + failed + " failed ===");
-        return failed;
+        System.out.println("=== " + passed + " passed, " + (failed + recoveryFailed) + " failed (realtime recovery suite counted above) ===");
+        return failed + recoveryFailed;
     }
 
     public static void main(String[] args) throws Exception {

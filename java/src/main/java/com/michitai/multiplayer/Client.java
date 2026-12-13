@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Main HTTP client for communicating with the Michitai Multiplayer API.
@@ -147,6 +148,15 @@ public class Client {
     }
 
     /**
+     * Sends an HTTP request with credentials plus endpoint-specific headers.
+     */
+    public <T extends ApiResponse> T send(String method, String url, Object body, Class<T> responseClass,
+                                          String playerToken, boolean includePrivateToken,
+                                          Map<String, String> extraHeaders) throws IOException {
+        return send(method, url, body, objectMapper.getTypeFactory().constructType(responseClass), playerToken, includePrivateToken, extraHeaders);
+    }
+
+    /**
      * Builds a parameterized JavaType (e.g. PlayerDataResponse&lt;MyData&gt;) for typed deserialization.
      *
      * @param raw The raw response class.
@@ -175,6 +185,20 @@ public class Client {
     @SuppressWarnings("unchecked")
     public <T extends ApiResponse> T send(String method, String url, Object body, JavaType responseType,
                                           String playerToken, boolean includePrivateToken) throws IOException {
+        return send(method, url, body, responseType, playerToken, includePrivateToken, null);
+    }
+
+    /**
+     * Sends an HTTP request with optional endpoint-specific headers. Credentials
+     * still travel only in headers — use this for endpoint-scoped secrets such
+     * as the realtime resume token rather than placing them in URLs.
+     *
+     * @param extraHeaders Optional additional request headers (may be null).
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends ApiResponse> T send(String method, String url, Object body, JavaType responseType,
+                                          String playerToken, boolean includePrivateToken,
+                                          Map<String, String> extraHeaders) throws IOException {
         try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -190,6 +214,13 @@ public class Client {
                         "Admin operations require apiPrivateToken — construct Client with the private key (server-side tooling only)");
                 }
                 requestBuilder.header("X-Api-Private-Token", apiPrivateToken);
+            }
+            if (extraHeaders != null) {
+                for (Map.Entry<String, String> entry : extraHeaders.entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null) {
+                        requestBuilder.header(entry.getKey(), entry.getValue());
+                    }
+                }
             }
 
             if ("GET".equalsIgnoreCase(method)) {
@@ -220,6 +251,7 @@ public class Client {
 
             try {
                 T apiResponse = objectMapper.readValue(responseText, responseType);
+                apiResponse.setHttpStatus(response.statusCode());
 
                 if (!apiResponse.isSuccess()) {
                     logger.error("API Error: " + (apiResponse.getError() != null ? apiResponse.getError() : "Unknown error"));
@@ -235,6 +267,7 @@ public class Client {
                 T errorResponse = (T) responseType.getRawClass().getDeclaredConstructor().newInstance();
                 errorResponse.setSuccess(false);
                 errorResponse.setError("Failed to deserialize response");
+                errorResponse.setHttpStatus(response.statusCode());
                 return errorResponse;
             }
         } catch (Exception e) {

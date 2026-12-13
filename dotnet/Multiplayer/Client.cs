@@ -83,9 +83,11 @@ namespace Michitai.Multiplayer
         /// <param name="ct">Cancellation token for async operation.</param>
         /// <param name="playerToken">Optional player token for player-scoped endpoints (sent as X-Game-Player-Token).</param>
         /// <param name="includePrivateToken">Send the admin X-Api-Private-Token header (admin endpoints only).</param>
+        /// <param name="extraHeaders">Endpoint-specific headers. Credentials must use headers, never URL parameters.</param>
         /// <returns>Deserialized API response of type T.</returns>
         internal async Task<T> Send<T>(HttpMethod method, string url, object? body = null,
-            CancellationToken ct = default, string? playerToken = null, bool includePrivateToken = false) where T : ApiResponse, new()
+            CancellationToken ct = default, string? playerToken = null, bool includePrivateToken = false,
+            IReadOnlyDictionary<string, string>? extraHeaders = null) where T : ApiResponse, new()
         {
             var req = new HttpRequestMessage(method, url);
             req.Headers.TryAddWithoutValidation("X-Api-Token", _apiToken);
@@ -101,6 +103,13 @@ namespace Michitai.Multiplayer
                         "Admin operations require apiPrivateToken — construct Client with the private key (server-side tooling only).");
                 }
                 req.Headers.TryAddWithoutValidation("X-Api-Private-Token", _apiPrivateToken);
+            }
+            if (extraHeaders != null)
+            {
+                foreach (var header in extraHeaders)
+                {
+                    req.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
             }
             if (body != null)
             {
@@ -119,6 +128,7 @@ namespace Michitai.Multiplayer
             try
             {
                 var response = JsonSerializer.Deserialize<T>(responseText, JsonOptions) ?? new T();
+                response.HttpStatusCode = (int)res.StatusCode;
 
                 if (!response.Success)
                 {
@@ -138,6 +148,7 @@ namespace Michitai.Multiplayer
                 var errorResponse = new T();
                 errorResponse.Success = false;
                 errorResponse.Error = "Failed to deserialize response";
+                errorResponse.HttpStatusCode = (int)res.StatusCode;
                 return errorResponse;
             }
         }

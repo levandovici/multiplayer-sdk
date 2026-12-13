@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -19,15 +20,24 @@ namespace Michitai.Multiplayer.Rooms.Realtime
     /// and one UDP binding at the same time — see ConnectUdpAsync.
     /// UDP is unavailable on WebGL — SendUnreliableAsync falls back to the socket.
     /// Uses Unity's JsonUtility for serialization.
+    /// Pass a RealtimeRecovery to opt into bounded scoped-credential
+    /// reconnects after an unexpected established-session close.
     /// </summary>
     public class Realtime
     {
+        /// <summary>Compatibility realtime WebSocket endpoint used when placement coordinates are absent.</summary>
+        public const string DefaultRealtimeWebSocketUrl = "wss://realtime.michitai.com";
+
         private ClientWebSocket _websocket;
         private string _token;
-        private CancellationTokenSource _cancellationTokenSource;
-        private CancellationTokenSource _heartbeatCancellationTokenSource;
-        private readonly string _realtimeWebSocketUrl;
-        private bool _isConnecting = false;
+        private CancellationTokenSource _transportCancellationTokenSource;
+        private volatile string _realtimeWebSocketUrl;
+        private int _sessionEpoch;
+        private int _recoveryEpoch;
+        private CancellationTokenSource _recoveryCancellationTokenSource;
+        private volatile bool _recovering;
+        private TaskCompletionSource<bool> _connectReady;
+        private int? _placementEpoch;
 
         // UDP companion channel state
         private UdpClient _udpSocket;
@@ -37,6 +47,8 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         private int _serverUdpPort;
         private int _udpSeq;
 
+        private readonly RealtimeRecovery _recovery;
+
         /// <summary>
         /// Event raised when a message is received (either transport).
         /// </summary>
@@ -44,14 +56,55 @@ namespace Michitai.Multiplayer.Rooms.Realtime
 
         /// <summary>
         /// Event raised when the WebSocket connection is established.
+        /// During recovery this also fires for a replacement socket; use
+        /// OnRecovered to distinguish a completed bounded recovery cycle.
         /// </summary>
         public event Action OnConnected;
+
+        /// <summary>
+        /// Event raised before each bounded recovery attempt with
+        /// (attempt, delayMs, previousError). The first delay is zero.
+        /// </summary>
+        public event Action<int, int, RealtimeRecoveryException> OnReconnecting;
+
+        /// <summary>
+        /// Event raised after recovery resumes credentials, opens the
+        /// replacement socket and receives its realtime connected payload.
+        /// Arguments are (resume response, attempt).
+        /// </summary>
+        public event Action<TokenResponse, int> OnRecovered;
+
+        /// <summary>
+        /// Event raised when the bounded recovery budget ends. Arguments are
+        /// (last error, attempts made).
+        /// </summary>
+        public event Action<RealtimeRecoveryException, int> OnRecoveryFailed;
+
+        /// <summary>
+        /// Event raised for non-fatal realtime/recovery diagnostics.
+        /// Arguments are (message, exception when available).
+        /// </summary>
+        public event Action<string, Exception> OnError;
 
         /// <summary>The connection id issued by the server, or null before connect.</summary>
         public string ConnectionId => _connectionId;
 
+        /// <summary>True while the WebSocket transport is open.</summary>
+        public bool IsConnected => _websocket?.State == WebSocketState.Open;
+
         /// <summary>True while a UDP address is bound to this session.</summary>
         public bool IsUdpConnected => _udpBound && _udpSocket != null;
+
+        /// <summary>True while the bounded recovery loop is active.</summary>
+        public bool IsRecovering => _recovering;
+
+        /// <summary>
+        /// Migration evidence for the last completed recovery, or null before
+        /// the first one. Authoritative state must be resynchronized after
+        /// every recovery — in-flight traffic during the close/migration
+        /// window is not replayed.
+        /// </summary>
+        public RealtimeRecoveryMigration LastRecoveryMigration { get; private set; }
 
         /// <summary>Last measured UDP round-trip time in milliseconds (0 = unknown).</summary>
         public int LastUdpRttMs { get; private set; }
@@ -60,9 +113,11 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         /// Initializes a new Realtime instance.
         /// </summary>
         /// <param name="realtimeWebSocketUrl">The WebSocket server URL (default: wss://realtime.michitai.com).</param>
-        public Realtime(string realtimeWebSocketUrl = "wss://realtime.michitai.com")
+        /// <param name="recovery">Optional bounded scoped-credential recovery configuration.</param>
+        public Realtime(string realtimeWebSocketUrl = DefaultRealtimeWebSocketUrl, RealtimeRecovery recovery = null)
         {
             _realtimeWebSocketUrl = realtimeWebSocketUrl;
+            _recovery = recovery;
         }
 
         /// <summary>
@@ -70,7 +125,8 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         /// </summary>
         /// <param name="client">The API client instance.</param>
         /// <param name="playerToken">The player's private authentication token.</param>
-        /// <returns>Response containing the realtime token.</returns>
+        /// <param name="operationId">Optional stable exactly-once operation id.</param>
+        /// <returns>Response containing the realtime token, resume credential and relay coordinates.</returns>
         public static async Task<TokenResponse> GetTokenAsync(Client client, string playerToken, string operationId = null)
         {
             var url = client.Url(Endpoints.RealtimeToken);
@@ -78,60 +134,161 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         }
 
         /// <summary>
+        /// Exchanges a scoped realtime resume credential for a fresh connect window.
+        /// The player token uses the normal player header while the scoped secret
+        /// travels only in X-Realtime-Resume-Token. The exchange is idempotent
+        /// and normally returns the same connect/resume secrets with current
+        /// placement-aware relay coordinates.
+        /// </summary>
+        public static async Task<TokenResponse> ResumeAsync(Client client, string playerToken, string resumeToken,
+            CancellationToken cancellationToken = default)
+        {
+            var url = client.Url(Endpoints.RealtimeResume);
+            return await client.Send<TokenResponse>(
+                HttpMethod.Post,
+                url,
+                new EmptyBody(),
+                ct: cancellationToken,
+                playerToken: playerToken,
+                extraHeaders: new Dictionary<string, string>
+                {
+                    ["X-Realtime-Resume-Token"] = resumeToken
+                });
+        }
+
+        [Serializable]
+        private class EmptyBody
+        {
+        }
+
+        /// <summary>
+        /// Builds the WebSocket URL advertised in a token/resume response.
+        /// Placement-aware rooms may live on a numbered worker rather than the
+        /// compatibility realtime host, so clients should use these coordinates
+        /// for the initial connection as well as recovery.
+        /// </summary>
+        public static string RealtimeServerUrl(RealtimeServerInfo server,
+            string fallback = DefaultRealtimeWebSocketUrl)
+        {
+            if (server == null || string.IsNullOrWhiteSpace(server.host))
+            {
+                return fallback;
+            }
+            var protocol = (server.protocol ?? "wss").Trim().ToLowerInvariant();
+            if (protocol != "ws" && protocol != "wss")
+            {
+                protocol = "wss";
+            }
+            var port = server.port;
+            if (port <= 0 || port > 65535)
+            {
+                port = protocol == "wss" ? 443 : 80;
+            }
+            return $"{protocol}://{server.host}:{port}";
+        }
+
+        /// <summary>
         /// Connects to the realtime WebSocket server using the provided token.
+        /// A manual connect is application intervention: it cancels any active
+        /// recovery loop and starts a fresh session generation.
         /// </summary>
         /// <param name="realtimeToken">The realtime authentication token.</param>
         /// <returns>True if connection succeeded, false otherwise.</returns>
         public async Task<bool> ConnectAsync(string realtimeToken)
         {
-            if (_isConnecting || (_websocket?.State == WebSocketState.Open))
-                return false;
+            CancelRecovery();
+            await DropTransportAsync();
+            var session = Interlocked.Increment(ref _sessionEpoch);
+            return await ConnectOnceAsync(realtimeToken, _realtimeWebSocketUrl, session);
+        }
 
-            _isConnecting = true;
+        private async Task<bool> ConnectOnceAsync(string realtimeToken, string realtimeWebSocketUrl, int session)
+        {
+            ClientWebSocket socket = null;
             try
             {
-                _cancellationTokenSource = new CancellationTokenSource();
                 _token = realtimeToken;
 
-                // Wake up the server before connecting
-                using (var httpClient = new HttpClient())
+                // The compatibility host may need a cheap HTTP wake-up. This is
+                // deliberately skipped for worker/loopback coordinates and wake
+                // failure never makes the realtime connect fail by itself.
+                if (ShouldWakeCompatibilityService(realtimeWebSocketUrl))
                 {
-                    await httpClient.GetAsync("https://realtime.michitai.com/");
+                    try
+                    {
+                        using (var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+                        {
+                            await httpClient.GetAsync("https://realtime.michitai.com/");
+                        }
+                    }
+                    catch
+                    {
+                        // Best-effort wake only.
+                    }
                 }
 
-                var uri = new Uri($"{_realtimeWebSocketUrl}?client=unity");
-
-                _websocket = new ClientWebSocket();
+                var uri = BuildWebSocketUri(realtimeWebSocketUrl);
+                socket = new ClientWebSocket();
                 try
                 {
                     // Prefer the header so the token stays out of URLs/logs.
-                    _websocket.Options.SetRequestHeader("X-Realtime-Token", _token);
+                    socket.Options.SetRequestHeader("X-Realtime-Token", realtimeToken);
                 }
                 catch (Exception)
                 {
                     // Platforms without header support (e.g. WebGL) fall back to the query token.
-                    uri = new Uri($"{_realtimeWebSocketUrl}?client=unity&token={_token}");
+                    uri = new Uri($"{uri}&token={realtimeToken}");
                 }
 
-                await _websocket.ConnectAsync(uri, _cancellationTokenSource.Token);
+                await socket.ConnectAsync(uri, CancellationToken.None);
 
-                _ = Task.Run(ListenForMessagesAsync, _cancellationTokenSource.Token);
-                _ = Task.Run(StartHeartbeatAsync, _cancellationTokenSource.Token);
+                if (session != Volatile.Read(ref _sessionEpoch))
+                {
+                    await CloseSocketQuietlyAsync(socket);
+                    return false;
+                }
 
-                OnConnected?.Invoke();
+                var transportCts = new CancellationTokenSource();
+                _transportCancellationTokenSource = transportCts;
+                _websocket = socket;
+                _connectionId = null;
+                _serverUdpPort = 0;
+                _connectReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                _ = Task.Run(() => ListenForMessagesAsync(socket, session, transportCts.Token));
+                _ = Task.Run(() => StartHeartbeatAsync(socket, session, transportCts.Token));
+
+                EmitConnected();
 
                 return true;
             }
             catch (Exception ex)
             {
                 Debug.LogError($"Connection failed: {ex.Message}");
-                await DisconnectAsync();
+                if (socket != null)
+                {
+                    await CloseSocketQuietlyAsync(socket);
+                }
                 return false;
             }
-            finally
+        }
+
+        private static bool ShouldWakeCompatibilityService(string realtimeWebSocketUrl)
+        {
+            try
             {
-                _isConnecting = false;
+                return new Uri(realtimeWebSocketUrl).Host.Equals("realtime.michitai.com", StringComparison.OrdinalIgnoreCase);
             }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static Uri BuildWebSocketUri(string realtimeWebSocketUrl)
+        {
+            var separator = realtimeWebSocketUrl.Contains("?") ? "&" : "?";
+            return new Uri($"{realtimeWebSocketUrl}{separator}client=unity");
         }
 
         /// <summary>
@@ -190,7 +347,8 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         /// <param name="targetIds">Specific player IDs if target is Specific.</param>
         public async Task SendAsync<T>(ERoomTargetPlayer target, string command, T data = null, int[] targetIds = null) where T : class, new()
         {
-            if (_websocket?.State != WebSocketState.Open) return;
+            var socket = _websocket;
+            if (socket?.State != WebSocketState.Open) return;
 
             var message = new SendMessage
             {
@@ -204,11 +362,11 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             var json = JsonUtility.ToJson(message);
             var buffer = Encoding.UTF8.GetBytes(json);
 
-            await _websocket.SendAsync(
+            await socket.SendAsync(
                 new ArraySegment<byte>(buffer),
                 WebSocketMessageType.Text,
                 true,
-                _cancellationTokenSource?.Token ?? CancellationToken.None);
+                _transportCancellationTokenSource?.Token ?? CancellationToken.None);
         }
 
         /// <summary>
@@ -240,74 +398,484 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         }
 
         /// <summary>
-        /// Disconnects from the server and cleans up both channels.
+        /// Disconnects intentionally and cancels any bounded recovery loop.
         /// </summary>
         public async Task DisconnectAsync()
         {
-            try
-            {
-                _heartbeatCancellationTokenSource?.Cancel();
-                _cancellationTokenSource?.Cancel();
-                _udpCancellationTokenSource?.Cancel();
-                _udpBound = false;
+            CancelRecovery();
+            Interlocked.Increment(ref _sessionEpoch);
+            await DropTransportAsync();
+        }
 
-                if (_websocket?.State == WebSocketState.Open)
-                {
-                    await _websocket.CloseAsync(
-                        WebSocketCloseStatus.NormalClosure,
-                        "Client disconnecting",
-                        CancellationToken.None);
-                }
+        private void CancelRecovery()
+        {
+            Interlocked.Increment(ref _recoveryEpoch);
+            _recovering = false;
+            var recoveryCts = Interlocked.Exchange(ref _recoveryCancellationTokenSource, null);
+            recoveryCts?.Cancel();
+        }
 
-                try { _udpSocket?.Close(); } catch {}
-                _udpSocket = null;
-            }
-            catch (Exception ex)
+        private async Task DropTransportAsync()
+        {
+            _connectReady?.TrySetResult(false);
+
+            var transportCts = Interlocked.Exchange(ref _transportCancellationTokenSource, null);
+            transportCts?.Cancel();
+            var udpCts = Interlocked.Exchange(ref _udpCancellationTokenSource, null);
+            udpCts?.Cancel();
+            _udpBound = false;
+
+            var udp = _udpSocket;
+            _udpSocket = null;
+            try { udp?.Close(); } catch { }
+
+            var socket = Interlocked.Exchange(ref _websocket, null);
+            _connectionId = null;
+            _serverUdpPort = 0;
+            if (socket != null)
             {
-                Debug.LogError($"Disconnect error: {ex.Message}");
+                await CloseSocketQuietlyAsync(socket);
             }
         }
 
-        private async Task ListenForMessagesAsync()
+        private static async Task CloseSocketQuietlyAsync(ClientWebSocket socket)
+        {
+            try
+            {
+                if (socket.State == WebSocketState.Open || socket.State == WebSocketState.CloseReceived)
+                {
+                    using var closeTimeout = new CancellationTokenSource(500);
+                    await socket.CloseAsync(
+                        WebSocketCloseStatus.NormalClosure,
+                        "Client disconnecting",
+                        closeTimeout.Token);
+                }
+            }
+            catch
+            {
+                // Transport teardown is best-effort.
+            }
+            finally
+            {
+                socket.Dispose();
+            }
+        }
+
+        private async Task ListenForMessagesAsync(ClientWebSocket socket, int session, CancellationToken cancellationToken)
         {
             var buffer = new byte[4096];
+            Exception listenError = null;
 
-            while (_websocket?.State == WebSocketState.Open &&
-                !(_cancellationTokenSource?.Token.IsCancellationRequested ?? true))
+            while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
             {
+                WebSocketReceiveResult result;
                 try
                 {
-                    var result = await _websocket.ReceiveAsync(
+                    result = await socket.ReceiveAsync(
                         new ArraySegment<byte>(buffer),
-                        _cancellationTokenSource?.Token ?? CancellationToken.None);
+                        cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    listenError = ex;
+                    break;
+                }
 
-                    if (result.MessageType == WebSocketMessageType.Text && result.Count > 0)
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    break;
+                }
+
+                if (result.MessageType == WebSocketMessageType.Text && result.Count > 0)
+                {
+                    RealtimeMessage realtimeMessage = null;
+                    var messageStr = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                    try
                     {
-                        var messageStr = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                        var realtimeMessage = JsonUtility.FromJson<RealtimeMessage>(messageStr);
+                        realtimeMessage = JsonUtility.FromJson<RealtimeMessage>(messageStr);
+                    }
+                    catch (Exception)
+                    {
+                        // Malformed relay payloads are ignored, matching the other SDKs.
+                    }
 
-                        if (realtimeMessage?.type == "connected")
+                    if (realtimeMessage != null && realtimeMessage.type == "connected")
+                    {
+                        ConnectedMessage connected = null;
+                        try
                         {
-                            var connected = JsonUtility.FromJson<ConnectedMessage>(messageStr);
-                            if (connected?.data != null)
-                            {
-                                _connectionId = connected.data.connection_id;
-                                _serverUdpPort = connected.data.udp_port;
-                            }
+                            connected = JsonUtility.FromJson<ConnectedMessage>(messageStr);
                         }
-                        else if (realtimeMessage?.type == "receive" && OnReceive != null)
+                        catch (Exception)
+                        {
+                            // Malformed connected payload — leave the session unready.
+                        }
+                        HandleConnected(connected, session);
+                    }
+                    else if (realtimeMessage != null && realtimeMessage.type == "receive" && OnReceive != null)
+                    {
+                        try
                         {
                             OnReceive.Invoke(realtimeMessage.command ?? string.Empty,
                                 realtimeMessage.data_json ?? string.Empty,
                                 realtimeMessage.sender);
                         }
+                        catch (Exception callbackError)
+                        {
+                            EmitError($"Realtime receive callback failed: {callbackError.Message}", callbackError);
+                        }
                     }
                 }
-                catch (Exception ex) when (!(ex is OperationCanceledException))
+            }
+
+            // A listener for a replaced or intentionally closed generation is
+            // stale evidence and must never start a competing recovery loop.
+            if (cancellationToken.IsCancellationRequested ||
+                session != Volatile.Read(ref _sessionEpoch) ||
+                !ReferenceEquals(_websocket, socket))
+            {
+                return;
+            }
+
+            var established = _connectionId != null;
+            var restoreUdp = _udpBound || _udpSocket != null;
+            var epochBefore = _placementEpoch;
+            var closeCode = socket.CloseStatus.HasValue ? (int)socket.CloseStatus.Value : -1;
+            var closeReason = socket.CloseStatusDescription;
+
+            Interlocked.Increment(ref _sessionEpoch);
+            await DropTransportAsync();
+
+            if (established && _recovery != null)
+            {
+                StartRecovery(closeCode, closeReason, restoreUdp, epochBefore);
+            }
+            else if (listenError != null)
+            {
+                EmitError($"Realtime connection closed: {listenError.Message}", listenError);
+            }
+        }
+
+        private void HandleConnected(ConnectedMessage connected, int session)
+        {
+            if (session != Volatile.Read(ref _sessionEpoch))
+            {
+                return;
+            }
+            if (connected?.data != null)
+            {
+                _connectionId = connected.data.connection_id;
+                _serverUdpPort = connected.data.udp_port;
+                _placementEpoch = connected.data.placement_epoch > 0 ? (int?)connected.data.placement_epoch : null;
+                _connectReady?.TrySetResult(true);
+            }
+        }
+
+        private void StartRecovery(int closeCode, string closeReason, bool restoreUdp, int? epochBefore = null)
+        {
+            if (_recovery == null || _recovering)
+            {
+                return;
+            }
+            var epoch = Interlocked.Increment(ref _recoveryEpoch);
+            var recoveryCts = new CancellationTokenSource();
+            _recoveryCancellationTokenSource = recoveryCts;
+            _recovering = true;
+            _ = Task.Run(() => RecoverAsync(epoch, closeCode, closeReason, restoreUdp, epochBefore, recoveryCts.Token));
+        }
+
+        private bool RecoveryIsCurrent(int epoch)
+        {
+            return epoch == Volatile.Read(ref _recoveryEpoch);
+        }
+
+        private async Task<bool> RecoverAsync(int epoch, int closeCode, string closeReason,
+            bool restoreUdp, int? epochBefore, CancellationToken cancellationToken)
+        {
+            var recovery = _recovery;
+            if (recovery == null)
+            {
+                return false;
+            }
+
+            RealtimeRecoveryException lastError = null;
+            var attemptsMade = 0;
+            try
+            {
+                for (var attempt = 1; attempt <= recovery.MaxAttempts; attempt++)
                 {
-                    Debug.LogError($"Message receive error: {ex.Message}");
-                    if (ex is WebSocketException) break;
+                    if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                    {
+                        return false;
+                    }
+
+                    var delayMs = RecoveryDelayMs(attempt, lastError, recovery);
+                    EmitReconnecting(attempt, delayMs, lastError);
+                    if (delayMs > 0)
+                    {
+                        await Task.Delay(delayMs, cancellationToken);
+                    }
+                    if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                    {
+                        return false;
+                    }
+                    attemptsMade = attempt;
+
+                    try
+                    {
+                        var credentials = await ResumeRecoveryAsync(recovery, attempt, closeCode, closeReason, cancellationToken);
+                        if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                        {
+                            return false;
+                        }
+
+                        var serverUrl = RealtimeServerUrl(credentials.realtime_server, null);
+                        if (!string.IsNullOrEmpty(serverUrl))
+                        {
+                            _realtimeWebSocketUrl = serverUrl;
+                        }
+
+                        await DropTransportAsync();
+                        var session = Interlocked.Increment(ref _sessionEpoch);
+                        var connected = await ConnectOnceAsync(credentials.token, _realtimeWebSocketUrl, session);
+                        if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                        {
+                            return false;
+                        }
+                        if (!connected || !IsConnected)
+                        {
+                            throw new RealtimeRecoveryException("Replacement realtime connection failed");
+                        }
+
+                        var ready = await WaitConnectionReadyAsync(session, TimeSpan.FromSeconds(2), cancellationToken);
+                        if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                        {
+                            return false;
+                        }
+                        if (!ready)
+                        {
+                            Interlocked.Increment(ref _sessionEpoch);
+                            await DropTransportAsync();
+                            throw new RealtimeRecoveryException("Timed out waiting for realtime session recovery");
+                        }
+
+                        if (restoreUdp && recovery.RebindUdp)
+                        {
+                            try
+                            {
+                                var udpBound = await ConnectUdpAsync();
+                                if (!udpBound)
+                                {
+                                    throw new RealtimeRecoveryException("UDP rebind failed");
+                                }
+                            }
+                            catch (Exception udpError)
+                            {
+                                if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                                {
+                                    return false;
+                                }
+                                EmitError($"UDP rebind failed: {udpError.Message}", udpError);
+                            }
+                        }
+
+                        if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                        {
+                            return false;
+                        }
+                        if (!IsConnected)
+                        {
+                            throw new RealtimeRecoveryException("Recovered realtime connection closed");
+                        }
+                        // An incremented ownership epoch proves the room migrated
+                        // while the migration window dropped in-flight traffic.
+                        // Even without migration the close itself loses in-flight
+                        // messages, so applications must resync authoritative
+                        // state after every recovery.
+                        var epochAfter = _placementEpoch;
+                        LastRecoveryMigration = new RealtimeRecoveryMigration(
+                            epochBefore,
+                            epochAfter,
+                            epochAfter.HasValue && epochBefore.HasValue && epochAfter.Value != epochBefore.Value);
+                        EmitRecovered(credentials, attempt);
+                        return true;
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        return false;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastError = AsRecoveryError(ex);
+                        if (lastError.Terminal)
+                        {
+                            break;
+                        }
+                    }
                 }
+
+                if (!RecoveryIsCurrent(epoch) || cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
+                EmitRecoveryFailed(lastError ?? new RealtimeRecoveryException("Realtime recovery failed"), attemptsMade);
+                return false;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            finally
+            {
+                if (RecoveryIsCurrent(epoch))
+                {
+                    _recovering = false;
+                    _recoveryCancellationTokenSource = null;
+                }
+            }
+        }
+
+        private static int RecoveryDelayMs(int attempt, RealtimeRecoveryException lastError, RealtimeRecovery recovery)
+        {
+            if (attempt <= 1)
+            {
+                return 0;
+            }
+            var exponential = recovery.BaseDelayMs * Math.Pow(2, attempt - 2);
+            var delay = Math.Min(recovery.MaxDelayMs, (int)Math.Min(int.MaxValue, exponential));
+            var retryAfter = lastError?.RetryAfter ?? 0;
+            if (retryAfter > 0)
+            {
+                var retryAfterMs = (int)Math.Ceiling(retryAfter * 1000);
+                delay = Math.Max(delay, Math.Min(recovery.MaxDelayMs, retryAfterMs));
+            }
+            return delay;
+        }
+
+        private async Task<TokenResponse> ResumeRecoveryAsync(RealtimeRecovery recovery, int attempt,
+            int closeCode, string closeReason, CancellationToken cancellationToken)
+        {
+            var context = new RealtimeRecoveryContext(
+                attempt,
+                recovery.PlayerToken,
+                recovery.ResumeToken,
+                closeCode,
+                closeReason);
+
+            TokenResponse response;
+            try
+            {
+                response = await recovery.ResumeAsync(context, cancellationToken);
+            }
+            catch (RealtimeRecoveryException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new RealtimeRecoveryException($"Realtime resume failed: {ex.Message}", innerException: ex);
+            }
+
+            if (response != null && response.success && !string.IsNullOrEmpty(response.token))
+            {
+                recovery.Adopt(response);
+                return response;
+            }
+
+            string code;
+            string detail;
+            int httpStatus;
+            double retryAfter;
+            if (response == null)
+            {
+                code = "invalid_resume_response";
+                detail = "Realtime resume did not return a token response";
+                httpStatus = 0;
+                retryAfter = 0;
+            }
+            else
+            {
+                code = response.code ?? (response.success ? "invalid_resume_response" : "unknown_resume_error");
+                detail = response.error ?? "Realtime resume did not return a connect token";
+                httpStatus = response.HttpStatusCode;
+                retryAfter = response.retry_after;
+            }
+
+            var terminal = code == "invalid_resume_response"
+                || code == "invalid_resume_token" || code == "session_revoked"
+                || code == "operation_conflict" || code == "operation_invalid"
+                || httpStatus == 400 || httpStatus == 401 || httpStatus == 403 || httpStatus == 404 || httpStatus == 409;
+            throw new RealtimeRecoveryException(
+                $"Realtime resume failed: {detail}",
+                code: code,
+                httpStatus: httpStatus,
+                retryAfter: retryAfter,
+                terminal: terminal);
+        }
+
+        private static RealtimeRecoveryException AsRecoveryError(Exception ex)
+        {
+            if (ex is RealtimeRecoveryException recoveryError)
+            {
+                return recoveryError;
+            }
+            return new RealtimeRecoveryException(ex.Message, innerException: ex);
+        }
+
+        private async Task<bool> WaitConnectionReadyAsync(int session, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            var ready = _connectReady;
+            if (ready == null)
+            {
+                return false;
+            }
+            var timeoutTask = Task.Delay(timeout, cancellationToken);
+            var completed = await Task.WhenAny(ready.Task, timeoutTask);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (completed != ready.Task || !ready.Task.Result)
+            {
+                return false;
+            }
+            return session == Volatile.Read(ref _sessionEpoch) && IsConnected && _connectionId != null;
+        }
+
+        private void EmitConnected()
+        {
+            try { OnConnected?.Invoke(); } catch (Exception ex) { Debug.LogWarning($"OnConnected callback failed: {ex.Message}"); }
+        }
+
+        private void EmitReconnecting(int attempt, int delayMs, RealtimeRecoveryException error)
+        {
+            try { OnReconnecting?.Invoke(attempt, delayMs, error); } catch (Exception ex) { Debug.LogWarning($"OnReconnecting callback failed: {ex.Message}"); }
+        }
+
+        private void EmitRecovered(TokenResponse credentials, int attempt)
+        {
+            try { OnRecovered?.Invoke(credentials, attempt); } catch (Exception ex) { Debug.LogWarning($"OnRecovered callback failed: {ex.Message}"); }
+        }
+
+        private void EmitRecoveryFailed(RealtimeRecoveryException error, int attempts)
+        {
+            try { OnRecoveryFailed?.Invoke(error, attempts); } catch (Exception ex) { Debug.LogWarning($"OnRecoveryFailed callback failed: {ex.Message}"); }
+        }
+
+        private void EmitError(string message, Exception error)
+        {
+            if (OnError != null)
+            {
+                try { OnError.Invoke(message, error); } catch (Exception ex) { Debug.LogWarning($"OnError callback failed: {ex.Message}"); }
+            }
+            else
+            {
+                Debug.LogWarning(message);
             }
         }
 
@@ -335,21 +903,28 @@ namespace Michitai.Multiplayer.Rooms.Realtime
                 switch (type)
                 {
                     case RealtimeUdpWire.PacketType.BindAck:
-                        var bindAck = JsonUtility.FromJson<UdpBindAck>(json ?? "{}");
+                        var bindAck = TryFromJson<UdpBindAck>(json);
                         if (bindAck != null && bindAck.ok) _udpBound = true;
                         break;
 
                     case RealtimeUdpWire.PacketType.Msg:
-                        var msg = JsonUtility.FromJson<RealtimeMessage>(json ?? "{}");
-                        if (msg?.type == "receive" && OnReceive != null)
+                        var msg = TryFromJson<RealtimeMessage>(json);
+                        if (msg != null && msg.type == "receive" && OnReceive != null)
                         {
-                            OnReceive.Invoke(msg.command ?? string.Empty,
-                                msg.data_json ?? string.Empty, msg.sender);
+                            try
+                            {
+                                OnReceive.Invoke(msg.command ?? string.Empty,
+                                    msg.data_json ?? string.Empty, msg.sender);
+                            }
+                            catch (Exception callbackError)
+                            {
+                                EmitError($"Realtime receive callback failed: {callbackError.Message}", callbackError);
+                            }
                         }
                         break;
 
                     case RealtimeUdpWire.PacketType.Pong:
-                        var pong = JsonUtility.FromJson<UdpPong>(json ?? "{}");
+                        var pong = TryFromJson<UdpPong>(json);
                         if (pong != null)
                         {
                             var now = (int)(DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond);
@@ -360,21 +935,34 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             }
         }
 
-        private async Task StartHeartbeatAsync()
+        private static T TryFromJson<T>(string json) where T : class
         {
-            _heartbeatCancellationTokenSource = new CancellationTokenSource();
+            if (string.IsNullOrEmpty(json)) return null;
+            try
+            {
+                return JsonUtility.FromJson<T>(json);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
 
-            while (!_heartbeatCancellationTokenSource.Token.IsCancellationRequested &&
-                   _websocket?.State == WebSocketState.Open)
+        private async Task StartHeartbeatAsync(ClientWebSocket socket, int session, CancellationToken cancellationToken)
+        {
+            while (!cancellationToken.IsCancellationRequested &&
+                   ReferenceEquals(_websocket, socket) &&
+                   socket.State == WebSocketState.Open)
             {
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(20), _heartbeatCancellationTokenSource.Token);
+                    await Task.Delay(TimeSpan.FromSeconds(20), cancellationToken);
 
-                    if (!_heartbeatCancellationTokenSource.Token.IsCancellationRequested &&
-                        _websocket?.State == WebSocketState.Open)
+                    if (!cancellationToken.IsCancellationRequested &&
+                        ReferenceEquals(_websocket, socket) &&
+                        socket.State == WebSocketState.Open)
                     {
-                        await SendHeartbeatAsync();
+                        await SendHeartbeatAsync(socket, cancellationToken);
                     }
                 }
                 catch (OperationCanceledException)
@@ -388,7 +976,7 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             }
         }
 
-        private async Task SendHeartbeatAsync()
+        private async Task SendHeartbeatAsync(ClientWebSocket socket, CancellationToken cancellationToken)
         {
             try
             {
@@ -400,13 +988,13 @@ namespace Michitai.Multiplayer.Rooms.Realtime
                 var json = JsonUtility.ToJson(message);
                 var buffer = Encoding.UTF8.GetBytes(json);
 
-                if (_websocket?.State == WebSocketState.Open)
+                if (socket.State == WebSocketState.Open)
                 {
-                    await _websocket.SendAsync(
+                    await socket.SendAsync(
                         new ArraySegment<byte>(buffer),
                         WebSocketMessageType.Text,
                         true,
-                        _heartbeatCancellationTokenSource?.Token ?? CancellationToken.None);
+                        cancellationToken);
                 }
 
                 // Keep the NAT mapping warm on the UDP channel too.
@@ -420,6 +1008,10 @@ namespace Michitai.Multiplayer.Rooms.Realtime
                         _connectionId, JsonUtility.ToJson(ping));
                     await _udpSocket.SendAsync(packet, packet.Length);
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Intentional teardown.
             }
             catch (Exception ex)
             {

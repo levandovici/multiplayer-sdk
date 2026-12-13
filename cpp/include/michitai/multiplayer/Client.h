@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -106,6 +107,7 @@ public:
         try {
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            result.httpStatus = response.status_code;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -119,6 +121,7 @@ public:
             T result;
             result.success = false;
             result.error = "Failed to deserialize response";
+            result.httpStatus = response.status_code;
             return result;
         }
     }
@@ -132,10 +135,14 @@ public:
     /// @return Deserialized API response of type T
     template<typename T>
     T post(const std::string& url, const nlohmann::json& body,
-           const std::string& playerToken = "", bool includePrivateToken = false) {
+           const std::string& playerToken = "", bool includePrivateToken = false,
+           const std::map<std::string, std::string>& extraHeaders = {}) {
         std::string bodyStr = body.dump();
         auto headers = authHeaders(playerToken, includePrivateToken);
         headers.emplace("Content-Type", "application/json");
+        for (const auto& kv : extraHeaders) {
+            headers[kv.first] = kv.second;
+        }
         cpr::Response response = cpr::Post(
             cpr::Url{url},
             headers,
@@ -160,6 +167,7 @@ public:
         try {
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            result.httpStatus = response.status_code;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -173,6 +181,7 @@ public:
             T result;
             result.success = false;
             result.error = "Failed to deserialize response";
+            result.httpStatus = response.status_code;
             return result;
         }
     }
@@ -214,6 +223,7 @@ public:
         try {
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            result.httpStatus = response.status_code;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -227,6 +237,7 @@ public:
             T result;
             result.success = false;
             result.error = "Failed to deserialize response";
+            result.httpStatus = response.status_code;
             return result;
         }
     }
@@ -264,6 +275,7 @@ public:
         try {
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            result.httpStatus = response.status_code;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -277,6 +289,7 @@ public:
             T result;
             result.success = false;
             result.error = "Failed to deserialize response";
+            result.httpStatus = response.status_code;
             return result;
         }
     }

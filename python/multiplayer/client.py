@@ -102,6 +102,7 @@ class Client:
         *,
         player_token: Optional[str] = None,
         use_private_token: bool = False,
+        extra_headers: Optional[Dict[str, str]] = None,
     ) -> T:
         """Send an HTTP request and deserialize the JSON response.
 
@@ -110,6 +111,8 @@ class Client:
 
         :param player_token: Player token, sent as ``X-Game-Player-Token``.
         :param use_private_token: Send the admin ``X-Api-Private-Token`` header.
+        :param extra_headers: Additional endpoint-specific headers. Credentials
+            must use headers rather than URL parameters.
         """
         payload = to_jsonable(body) if body is not None else None
         headers: Dict[str, str] = {"X-Api-Token": self._api_token}
@@ -122,6 +125,8 @@ class Client:
                     "Client with the private key (server-side tooling only)"
                 )
             headers["X-Api-Private-Token"] = self._api_private_token
+        if extra_headers:
+            headers.update(extra_headers)
 
         try:
             res = self._session.request(
@@ -155,6 +160,8 @@ class Client:
             data = {"data": data}
 
         response = from_dict(response_cls, data)
+        if hasattr(response, "http_status"):
+            response.http_status = int(getattr(res, "status_code", 0) or 0)
 
         if not response.success and self._logger:
             self._logger.error(f"API Error: {response.error or 'Unknown error'}")

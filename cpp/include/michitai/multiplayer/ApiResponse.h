@@ -13,6 +13,10 @@ struct ApiResponse {
     
     /// Error message if the request failed, empty otherwise
     std::string error;
+
+    /// HTTP status evidence for the response, populated by the SDK transport
+    /// rather than the response body. Zero when no HTTP exchange completed.
+    long httpStatus = 0;
     
     /// Default constructor
     ApiResponse() = default;

@@ -39,6 +39,13 @@ class TokenResponse(ApiResponse):
     token: str = ""
     player_info: Optional[RealtimePlayerInfo] = None
     realtime_server: Optional[RealtimeServerInfo] = None
+    resume_token: str = ""
+    resume_expires_at: str = ""
+    resume_expires_in: int = 0
+    #: Machine failure code for scoped resume/placement errors when present.
+    code: str = ""
+    #: Server-requested retry delay in seconds for transient placement failures.
+    retry_after: int = 0
 
 
 @dataclass

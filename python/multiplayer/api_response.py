@@ -31,6 +31,8 @@ class ApiResponse:
 
     success: bool = False
     error: Optional[str] = None
+    #: HTTP status observed by the transport; 0 when the request never reached HTTP.
+    http_status: int = 0
     ban_info: Optional[BanInfo] = field(default=None)
     #: True when the authenticated player's account is inside the deletion
     #: grace window — every player-scoped endpoint then fails with this set.

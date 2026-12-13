@@ -64,25 +64,78 @@ if supports_route_capability(resolution, "discovery_v2"):
 | `client.leaderboard` | `leaderboard.php` | ranked queries on player-data fields |
 | `client.games` | `game_players.php/list`, `game_data.php/game/*` | list all players, get/update global game data |
 | `client.time` | `time.php` | server UTC time, optional offset |
-| `Realtime` | `realtime.php/token` + `wss://realtime.michitai.com` | token + asyncio WebSocket client |
+| `Realtime` | `realtime.php/token` + `realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
 All responses are dataclasses extending `ApiResponse` — check `response.success`,
 `response.error`, `response.error_type` (typed enum) and `response.error_message`.
 Optional `data_cls`/`rules_cls` arguments deserialize nested payloads
 (`player_data`, `rules`, `data`, …) into your own dataclasses.
 
+## Exactly-once mutations with operation IDs
+
+Mutations that create or change durable state — player registration, room
+create/join, action submit/complete, update sends, matchmaking
+create/join/start, join-request submit/respond and realtime token claims —
+carry an `operation_id` the server binds to the request contents. If the
+response is lost to a timeout or disconnect, retrying with the **same**
+operation ID replays the committed outcome instead of creating a duplicate.
+
+The SDK generates a fresh cryptographically random ID per call. To survive
+process restarts or user-initiated retries, pass your own stable ID and reuse
+it for the same logical operation:
+
+```python
+from multiplayer import generate_operation_id
+
+op_id = generate_operation_id()  # persist with your UI state
+res = client.rooms.create(player_token, "Lobby", operation_id=op_id)
+# after a timeout, retrying the same logical operation replays — no duplicate:
+res = client.rooms.create(player_token, "Lobby", operation_id=op_id)
+```
+
+Rules: 8-64 chars from `[A-Za-z0-9_-]` for player-scoped operations, 32-64
+for registration (generated IDs are 48 chars, valid for both). Reusing an ID
+with different contents, or for a different room/request, is rejected with
+`operation_conflict`. Registration operation IDs are replay capabilities —
+generate them with `generate_operation_id()` and keep them out of logs.
+
 ## Realtime (async)
 
 ```python
-from multiplayer.rooms.realtime import Realtime, RoomTargetPlayer
+from multiplayer.rooms.realtime import Realtime, RealtimeRecovery, RoomTargetPlayer, realtime_server_url
 
-rt = Realtime()
-token = rt.get_token(client, player_token)
+token = Realtime.get_token(client, player_token)
+recovery = RealtimeRecovery(
+    client=client,
+    player_token=player_token,
+    resume_token=token.resume_token,
+)
+rt = Realtime(realtime_server_url(token.realtime_server), recovery=recovery)
 await rt.connect(token.token)
 
 rt.on_receive = lambda cmd, data, sender: print(cmd, data, sender.player_name)
+rt.on_reconnecting = lambda attempt, delay_ms, error: print("reconnecting", attempt)
+rt.on_recovered = lambda resumed, attempt: resync_authoritative_state()
+rt.on_recovery_failed = lambda error, attempts: show_login_or_rejoin_ui(error)
 await rt.send(RoomTargetPlayer.ALL, "move", {"x": 1, "y": 2})
 ```
+
+When a realtime-enabled room moves between same-region workers, the scoped
+resume credential can rebind the existing session to the new ownership epoch.
+Recovery is opt-in through `RealtimeRecovery`. It starts only after an
+established WebSocket closes unexpectedly; `disconnect()`, a manual `connect()`
+and stale close events cancel or ignore it. Each bounded attempt performs the
+idempotent `realtime.php/resume` exchange, uses the returned current relay
+coordinates and reconnects with the same credential. The first attempt is
+immediate; later attempts use exponential backoff (default 500 ms base, 5 s
+cap, five attempts). Invalid, expired, rotated, revoked or conflicting
+credentials stop immediately, while transport and temporary handoff failures
+retry. If UDP was in use, one UDP rebind is attempted after the replacement
+socket is ready; failure leaves the session usable over WebSocket.
+
+Transport recovery does not replay messages or restore game simulation state.
+Use `on_recovered` to resynchronize authoritative state, and treat
+`on_recovery_failed` as the point where normal rejoin/login UI is required.
 
 ## License
 
@@ -94,3 +147,5 @@ Michitai service, including commercial games. Standalone SDK resale, relicensing
 and harmful modifications are prohibited. Service subscriptions and usage limits
 are separate from SDK permissions. Third-party components retain their own
 licenses, and valid licenses for earlier releases are not revoked.
+
+Discovery v2 clients may use `client.regions.refresh_route(api_key, allocation_revision=...)` to refresh a central compatibility route generation; numbered workers are not exposed yet.

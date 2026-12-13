@@ -1,5 +1,6 @@
 package com.michitai.multiplayer;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -18,6 +19,9 @@ public abstract class ApiResponse {
 
     @JsonProperty("purge_after")
     private String purgeAfter;
+
+    @JsonIgnore
+    private int httpStatus;
 
     public boolean isSuccess() {
         return success;
@@ -58,5 +62,17 @@ public abstract class ApiResponse {
 
     public void setPurgeAfter(String purgeAfter) {
         this.purgeAfter = purgeAfter;
+    }
+
+    /**
+     * HTTP status evidence for the response, populated by the SDK transport
+     * rather than the response body. Zero when no HTTP exchange completed.
+     */
+    public int getHttpStatus() {
+        return httpStatus;
+    }
+
+    public void setHttpStatus(int httpStatus) {
+        this.httpStatus = httpStatus;
     }
 }

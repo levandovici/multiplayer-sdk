@@ -7,11 +7,24 @@ from .models import (
     TokenResponse,
 )
 from .prediction import PredictionBuffer, SnapshotBuffer
-from .realtime import Realtime, get_token
+from .realtime import (
+    Realtime,
+    RealtimeRecovery,
+    RealtimeRecoveryContext,
+    RealtimeRecoveryError,
+    get_token,
+    realtime_server_url,
+    resume,
+)
 
 __all__ = [
     "Realtime",
+    "RealtimeRecovery",
+    "RealtimeRecoveryContext",
+    "RealtimeRecoveryError",
     "get_token",
+    "realtime_server_url",
+    "resume",
     "RoomTargetPlayer",
     "RealtimeMessage",
     "RealtimePlayerInfo",

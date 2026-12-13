@@ -5,4 +5,5 @@ package com.michitai.multiplayer.rooms.realtime;
  */
 public class Endpoints {
     public static final String REALTIME_TOKEN = "realtime.php/token";
+    public static final String REALTIME_RESUME = "realtime.php/resume";
 }
