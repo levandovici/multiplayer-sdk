@@ -63,6 +63,10 @@ public:
     /// Get the logger
     std::shared_ptr<ILogger> getLogger() const { return logger_; }
 
+    /// Best-effort local token budget mirror updated from every response.
+    TokenBudget& getTokenBudget() { return tokenBudget_; }
+    const TokenBudget& getTokenBudget() const { return tokenBudget_; }
+
     /// Enable verbose request/response body logging. Default off — response
     /// bodies can contain credentials; keep disabled in production builds.
     void setDebugLogging(bool enabled) { debugLogging_ = enabled; }
@@ -108,6 +112,8 @@ public:
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -122,6 +128,8 @@ public:
             result.success = false;
             result.error = "Failed to deserialize response";
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             return result;
         }
     }
@@ -168,6 +176,8 @@ public:
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -182,6 +192,8 @@ public:
             result.success = false;
             result.error = "Failed to deserialize response";
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             return result;
         }
     }
@@ -224,6 +236,8 @@ public:
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -238,6 +252,8 @@ public:
             result.success = false;
             result.error = "Failed to deserialize response";
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             return result;
         }
     }
@@ -276,6 +292,8 @@ public:
             nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             
             if (!result.success) {
                 logger_->error("API Error: " + result.error);
@@ -290,6 +308,8 @@ public:
             result.success = false;
             result.error = "Failed to deserialize response";
             result.httpStatus = response.status_code;
+            tokenBudget_.updateFromHeaders(response.header);
+            result.tokenBudget = tokenBudget_;
             return result;
         }
     }
@@ -300,6 +320,7 @@ private:
     std::string baseUrl_;
     std::shared_ptr<ILogger> logger_;
     bool debugLogging_ = false;
+    TokenBudget tokenBudget_;
 
     /// Build the auth headers for a request: API token always, player/admin
     /// tokens only when the endpoint requires them.

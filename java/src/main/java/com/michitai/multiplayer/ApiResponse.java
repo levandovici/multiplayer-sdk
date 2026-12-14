@@ -23,6 +23,9 @@ public abstract class ApiResponse {
     @JsonIgnore
     private int httpStatus;
 
+    @JsonIgnore
+    private TokenBudget tokenBudget;
+
     public boolean isSuccess() {
         return success;
     }
@@ -74,5 +77,17 @@ public abstract class ApiResponse {
 
     public void setHttpStatus(int httpStatus) {
         this.httpStatus = httpStatus;
+    }
+
+    /**
+     * Transport-populated local mirror of X-Token-* response headers. Null when
+     * no HTTP exchange completed or the server supplied no budget headers.
+     */
+    public TokenBudget getTokenBudget() {
+        return tokenBudget;
+    }
+
+    public void setTokenBudget(TokenBudget tokenBudget) {
+        this.tokenBudget = tokenBudget;
     }
 }

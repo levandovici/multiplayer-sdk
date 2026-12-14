@@ -10,6 +10,7 @@ import requests
 from ._serialization import from_dict, to_jsonable
 from .api_response import ApiResponse
 from .errors.logger import Logger
+from .token_budget import TokenBudget
 
 T = TypeVar("T", bound=ApiResponse)
 
@@ -52,6 +53,7 @@ class Client:
         self._timeout = timeout
         self._session = session or requests.Session()
         self._debug_logging = debug_logging
+        self.token_budget = TokenBudget()
 
         # Service facades (imported lazily to avoid circular imports)
         from .games.games import Games
@@ -159,7 +161,9 @@ class Client:
         if not isinstance(data, dict):
             data = {"data": data}
 
+        self.token_budget.update_from_headers(getattr(res, "headers", {}) or {})
         response = from_dict(response_cls, data)
+        response.token_budget = TokenBudget(**self.token_budget.snapshot())
         if hasattr(response, "http_status"):
             response.http_status = int(getattr(res, "status_code", 0) or 0)
 

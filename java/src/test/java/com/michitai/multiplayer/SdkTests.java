@@ -37,6 +37,7 @@ import com.michitai.multiplayer.rooms.updates.Updates;
 import com.michitai.multiplayer.matchmaking.Matchmaking;
 import com.michitai.multiplayer.rooms.Rooms;
 import com.michitai.multiplayer.rooms.realtime.Realtime;
+import com.michitai.multiplayer.time.ServerTimeResponse;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -128,6 +129,11 @@ public class SdkTests {
             String json = responses.getOrDefault(path, "{\"success\":false,\"error\":\"Invalid endpoint\"}");
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.getResponseHeaders().set("X-Token-Remaining", "98");
+            ex.getResponseHeaders().set("X-Token-Reset", "1200");
+            ex.getResponseHeaders().set("X-Player-Token-Daily-Remaining", "41");
+            ex.getResponseHeaders().set("X-Player-Token-Monthly-Remaining", "490");
+            ex.getResponseHeaders().set("X-Player-Token-Reset", "600");
             ex.sendResponseHeaders(200, bytes.length);
             try (OutputStream os = ex.getResponseBody()) {
                 os.write(bytes);
@@ -517,6 +523,20 @@ public class SdkTests {
         check(!TextFilter.isNameAllowed(W("c2gxdGxvcmQ=")), "local name rejected");
     }
 
+    private static void testTokenBudget(MockApi api, Client client) throws IOException {
+        System.out.println("[TEST] token budget headers");
+
+        api.when("time.php", "{\"success\":true,\"utc\":\"2026-12-14 00:00:00\",\"timestamp\":1,\"readable\":\"x\"}");
+        ServerTimeResponse response = client.get(client.url("time.php"), ServerTimeResponse.class);
+        check(response.getTokenBudget() != null, "response token budget is populated");
+        eq(98L, response.getTokenBudget().getRemaining(), "response developer remaining parsed");
+        eq(41L, response.getTokenBudget().getPlayerDailyRemaining(), "response player daily remaining parsed");
+        eq(98L, client.getTokenBudget().getRemaining(), "client token budget mirror updated");
+        client.getTokenBudget().record(3);
+        eq(95L, client.getTokenBudget().getRemaining(), "local token budget record decrements");
+        eq(38L, client.getTokenBudget().getPlayerDailyRemaining(), "local player token budget record decrements");
+    }
+
     private static JsonNode parse(String json) throws IOException {
         return Client.JSON_MAPPER.readTree(json);
     }
@@ -609,6 +629,7 @@ public class SdkTests {
             testErrorResponse(api, client);
             testErrorConverter();
             testResolveGameDiscoveryV2(api, client);
+            testTokenBudget(api, client);
         } finally {
             api.stop();
         }

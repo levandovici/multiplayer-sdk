@@ -32,6 +32,7 @@ public class Client {
     private final Logger logger;
     private final ObjectMapper objectMapper;
     private volatile boolean debugLogging = false;
+    private final TokenBudget tokenBudget = new TokenBudget();
 
     /**
      * Enable verbose request/response body logging. Default false — response
@@ -119,6 +120,11 @@ public class Client {
      */
     public String url(String endpoint) {
         return url(endpoint, "");
+    }
+
+    /** Best-effort local token budget mirror updated from every response. */
+    public TokenBudget getTokenBudget() {
+        return tokenBudget;
     }
 
     /**
@@ -252,6 +258,8 @@ public class Client {
             try {
                 T apiResponse = objectMapper.readValue(responseText, responseType);
                 apiResponse.setHttpStatus(response.statusCode());
+                tokenBudget.updateFromHeaders(response.headers());
+                apiResponse.setTokenBudget(tokenBudget.copy());
 
                 if (!apiResponse.isSuccess()) {
                     logger.error("API Error: " + (apiResponse.getError() != null ? apiResponse.getError() : "Unknown error"));

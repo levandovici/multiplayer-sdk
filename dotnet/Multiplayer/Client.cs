@@ -22,6 +22,9 @@ namespace Michitai.Multiplayer
         private readonly ILogger? _logger;
         private readonly bool _debugLogging;
 
+        /// <summary>Best-effort local token budget mirror updated from every response.</summary>
+        public TokenBudget TokenBudget { get; } = new();
+
         /// <summary>
         /// JSON serialization options used throughout the SDK.
         /// Configured for camelCase property naming and case-insensitive deserialization.
@@ -129,6 +132,8 @@ namespace Michitai.Multiplayer
             {
                 var response = JsonSerializer.Deserialize<T>(responseText, JsonOptions) ?? new T();
                 response.HttpStatusCode = (int)res.StatusCode;
+                TokenBudget.UpdateFromHeaders(res);
+                response.TokenBudget = TokenBudget.Clone();
 
                 if (!response.Success)
                 {

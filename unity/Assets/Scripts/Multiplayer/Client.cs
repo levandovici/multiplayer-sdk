@@ -24,6 +24,9 @@ namespace Michitai.Multiplayer
         private readonly bool _useUnityFormat;
         private readonly bool _debugLogging;
 
+        /// <summary>Best-effort local token budget mirror updated from every response.</summary>
+        public readonly TokenBudget TokenBudget = new TokenBudget();
+
         /// <summary>
         /// Initializes a new instance of the Client class for Unity.
         /// </summary>
@@ -179,6 +182,8 @@ namespace Michitai.Multiplayer
             {
                 var response = JsonUtility.FromJson<T>(responseText) ?? new T();
                 response.HttpStatusCode = (int)res.StatusCode;
+                TokenBudget.UpdateFromHeaders(res);
+                response.token_budget = TokenBudget.Clone();
 
                 if (!response.success)
                 {

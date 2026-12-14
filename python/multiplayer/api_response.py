@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, Optional, Type
 
 from .errors.converter import convert_to_enum, get_error_message
+from .token_budget import TokenBudget
 from .errors.enums import CommonError
 
 
@@ -39,6 +40,8 @@ class ApiResponse:
     deletion_pending: bool = False
     #: ISO 8601 UTC moment after which a pending-deletion account is purged.
     purge_after: str = ""
+    #: Transport-populated local mirror of X-Token-* response headers.
+    token_budget: Optional[TokenBudget] = field(default=None, compare=False)
 
     @property
     def error_type(self) -> enum.Enum:

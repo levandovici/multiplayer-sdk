@@ -57,5 +57,11 @@ namespace Michitai.Multiplayer
         /// permanently purged unless restored. Empty when not pending.
         /// </summary>
         public string purge_after;
+
+        /// <summary>
+        /// Transport-populated local mirror of X-Token-* response headers. Not part of the JSON body.
+        /// </summary>
+        [System.NonSerialized]
+        public TokenBudget token_budget;
     }
 }
