@@ -45,7 +45,7 @@ from .rooms.realtime import (
 from .rooms.updates import Updates
 from .time import Time
 
-__version__ = "1.0.0"
+__version__ = "1.1.0a1"
 
 __all__ = [
     "Client",
