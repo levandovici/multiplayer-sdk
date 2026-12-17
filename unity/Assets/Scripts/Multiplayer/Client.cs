@@ -27,6 +27,13 @@ namespace Michitai.Multiplayer
         /// <summary>Best-effort local token budget mirror updated from every response.</summary>
         public readonly TokenBudget TokenBudget = new TokenBudget();
 
+        /// <summary>Optional, memory-only session events. Disabled until explicitly initialized.</summary>
+        public SessionAnalytics Analytics { get; }
+
+        /// <summary>Probe the current home. Older homes may return 404.</summary>
+        public Task<GameCapabilities> GetCapabilitiesAsync(CancellationToken ct = default)
+            => Send<GameCapabilities>(HttpMethod.Get, Url("capabilities.php"), ct: ct);
+
         /// <summary>
         /// Initializes a new instance of the Client class for Unity.
         /// </summary>
@@ -35,7 +42,7 @@ namespace Michitai.Multiplayer
         /// in shipped/game clients; admin endpoints then throw InvalidOperationException).</param>
         /// <param name="baseUrl">Base URL for the API (default: https://api.michitai.com/api).</param>
         /// <param name="logger">Optional logger for debugging and error tracking (default: ConsoleLogger).</param>
-        /// <param name="httpClient">Optional custom HTTP client (default: new client with 30s timeout).</param>
+        /// <param name="httpClient">Optional custom HTTP client. Disable redirects on its handler to protect game and player headers.</param>
         /// <param name="useUnityFormat">Whether to use Unity-specific JSON formatting (default: true).</param>
         /// <param name="debugLogging">Log full request/response bodies (default: false — responses can contain credentials, keep off in builds).</param>
         /// <exception cref="ArgumentNullException">Thrown when apiToken is null.</exception>
@@ -47,7 +54,9 @@ namespace Michitai.Multiplayer
             _apiPrivateToken = apiPrivateToken ?? throw new ArgumentNullException(nameof(apiPrivateToken));
             _baseUrl = baseUrl.EndsWith("/") ? baseUrl : baseUrl + "/";
             _logger = logger ?? new ConsoleLogger();
-            _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            _http = httpClient ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+                { Timeout = TimeSpan.FromSeconds(30) };
+            Analytics = new SessionAnalytics(this, Guid.NewGuid, () => DateTimeOffset.UtcNow);
             _useUnityFormat = useUnityFormat;
             _debugLogging = debugLogging;
         }
