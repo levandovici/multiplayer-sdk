@@ -256,12 +256,18 @@ public class Client {
             }
 
             try {
-                T apiResponse = objectMapper.readValue(responseText, responseType);
+                T apiResponse;
+                if (responseText == null || responseText.isEmpty()) {
+                    apiResponse = (T) responseType.getRawClass().getDeclaredConstructor().newInstance();
+                } else {
+                    apiResponse = objectMapper.readValue(responseText, responseType);
+                }
                 apiResponse.setHttpStatus(response.statusCode());
+                apiResponse.setEtag(response.headers().firstValue("ETag").orElse(null));
                 tokenBudget.updateFromHeaders(response.headers());
                 apiResponse.setTokenBudget(tokenBudget.copy());
 
-                if (!apiResponse.isSuccess()) {
+                if (!apiResponse.isSuccess() && responseText != null && !responseText.isEmpty()) {
                     logger.error("API Error: " + (apiResponse.getError() != null ? apiResponse.getError() : "Unknown error"));
                 }
 
@@ -276,6 +282,7 @@ public class Client {
                 errorResponse.setSuccess(false);
                 errorResponse.setError("Failed to deserialize response");
                 errorResponse.setHttpStatus(response.statusCode());
+                errorResponse.setEtag(response.headers().firstValue("ETag").orElse(null));
                 return errorResponse;
             }
         } catch (Exception e) {

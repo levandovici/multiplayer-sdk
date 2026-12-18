@@ -1,4 +1,4 @@
-﻿using Michitai.Multiplayer.Errors;
+using Michitai.Multiplayer.Errors;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,6 +47,12 @@ namespace Michitai.Multiplayer
         /// <summary>
         /// Transport-populated local mirror of X-Token-* response headers. Not part of the JSON body.
         /// </summary>
+        /// <summary>
+        /// Transport-populated strong validator when an endpoint supplies ETag. Not part of the JSON body.
+        /// </summary>
+        [JsonIgnore]
+        public string? ETag { get; set; }
+
         [JsonIgnore]
         public TokenBudget? TokenBudget { get; set; }
     }

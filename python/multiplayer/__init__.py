@@ -24,6 +24,8 @@ from .errors import (
 )
 from .games import Games
 from .leaderboard import Leaderboard
+from .liveops import LiveOps
+from .growth import Growth
 from .matchmaking import Matchmaking, MatchmakingRequests
 from .moderation import Moderation
 from .operations import OPERATION_ID_LENGTH, generate_operation_id
@@ -45,7 +47,7 @@ from .rooms.realtime import (
 from .rooms.updates import Updates
 from .time import Time
 
-__version__ = "1.1.0a1"
+__version__ = "1.2.0a1"
 
 __all__ = [
     "Client",
@@ -60,6 +62,8 @@ __all__ = [
     "get_error_message",
     "Games",
     "Leaderboard",
+    "LiveOps",
+    "Growth",
     "Matchmaking",
     "MatchmakingRequests",
     "Moderation",

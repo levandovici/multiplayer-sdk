@@ -1,4 +1,4 @@
-﻿using Michitai.Multiplayer.Errors;
+using Michitai.Multiplayer.Errors;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,6 +57,18 @@ namespace Michitai.Multiplayer
         /// permanently purged unless restored. Empty when not pending.
         /// </summary>
         public string purge_after;
+
+        /// <summary>
+        /// Transport-populated strong validator when an endpoint supplies ETag. Not part of the JSON body.
+        /// </summary>
+        [System.NonSerialized]
+        public string etag;
+
+        /// <summary>
+        /// Raw response JSON captured by the transport for endpoint-specific payload extraction.
+        /// </summary>
+        [System.NonSerialized]
+        public string raw_json;
 
         /// <summary>
         /// Transport-populated local mirror of X-Token-* response headers. Not part of the JSON body.

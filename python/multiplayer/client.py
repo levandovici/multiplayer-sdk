@@ -67,6 +67,8 @@ class Client:
         from .rooms.rooms import Rooms
         from .rooms.updates.updates import Updates
         from .time.time import Time
+        from .liveops.liveops import LiveOps
+        from .growth.growth import Growth
 
         self.players = Players(self)
         self.rooms = Rooms(self)
@@ -79,6 +81,8 @@ class Client:
         self.time = Time(self)
         self.moderation = Moderation(self)
         self.regions = Regions(self)
+        self.liveops = LiveOps(self)
+        self.growth = Growth(self)
 
     @property
     def api_token(self) -> str:
@@ -166,8 +170,10 @@ class Client:
         response.token_budget = TokenBudget(**self.token_budget.snapshot())
         if hasattr(response, "http_status"):
             response.http_status = int(getattr(res, "status_code", 0) or 0)
+        if hasattr(response, "etag"):
+            response.etag = (getattr(res, "headers", {}) or {}).get("ETag")
 
-        if not response.success and self._logger:
+        if not response.success and text and self._logger:
             self._logger.error(f"API Error: {response.error or 'Unknown error'}")
 
         return response

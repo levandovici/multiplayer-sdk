@@ -40,6 +40,8 @@ class ApiResponse:
     deletion_pending: bool = False
     #: ISO 8601 UTC moment after which a pending-deletion account is purged.
     purge_after: str = ""
+    #: Transport-populated strong validator when an endpoint supplies ETag.
+    etag: Optional[str] = field(default=None, compare=False)
     #: Transport-populated local mirror of X-Token-* response headers.
     token_budget: Optional[TokenBudget] = field(default=None, compare=False)
 

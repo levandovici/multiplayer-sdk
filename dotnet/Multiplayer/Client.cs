@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -130,12 +130,16 @@ namespace Michitai.Multiplayer
 
             try
             {
-                var response = JsonSerializer.Deserialize<T>(responseText, JsonOptions) ?? new T();
+                var response = string.IsNullOrEmpty(responseText) ? new T() : (JsonSerializer.Deserialize<T>(responseText, JsonOptions) ?? new T());
                 response.HttpStatusCode = (int)res.StatusCode;
+                if (res.Headers.TryGetValues("ETag", out var etagValues))
+                {
+                    response.ETag = etagValues.FirstOrDefault();
+                }
                 TokenBudget.UpdateFromHeaders(res);
                 response.TokenBudget = TokenBudget.Clone();
 
-                if (!response.Success)
+                if (!response.Success && !string.IsNullOrEmpty(responseText))
                 {
                     _logger?.Error($"API Error: {response.Error ?? "Unknown error"}");
                     // Don't throw exception - let caller handle the typed error
@@ -154,6 +158,10 @@ namespace Michitai.Multiplayer
                 errorResponse.Success = false;
                 errorResponse.Error = "Failed to deserialize response";
                 errorResponse.HttpStatusCode = (int)res.StatusCode;
+                if (res.Headers.TryGetValues("ETag", out var errorEtagValues))
+                {
+                    errorResponse.ETag = errorEtagValues.FirstOrDefault();
+                }
                 return errorResponse;
             }
         }

@@ -64,12 +64,48 @@ if supports_route_capability(resolution, "discovery_v2"):
 | `client.leaderboard` | `leaderboard.php` | ranked queries on player-data fields |
 | `client.games` | `game_players.php/list`, `game_data.php/game/*` | list all players, get/update global game data |
 | `client.time` | `time.php` | server UTC time, optional offset |
+| `client.liveops` / `client.growth` | `liveops.php/*` | config/events, campaigns, rewards, referrals |
 | `Realtime` | `realtime.php/token` + `realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
 All responses are dataclasses extending `ApiResponse` — check `response.success`,
 `response.error`, `response.error_type` (typed enum) and `response.error_message`.
 Optional `data_cls`/`rules_cls` arguments deserialize nested payloads
 (`player_data`, `rules`, `data`, …) into your own dataclasses.
+
+## LiveOps and growth
+
+`client.liveops` covers the published remote-config document, scheduled
+events, player campaigns/rewards and the owner authoring endpoints;
+`client.growth` covers referral programs.
+
+```python
+# cache-aware read: sends the client revision and the stored ETag as
+# validators, reuses the last good snapshot on 304 and even offline
+# (offline_fallback is then true). Server responses stay authoritative.
+cfg = client.liveops.get_config("production")
+if cfg.success:
+    print(cfg.revision, cfg.config)
+
+snapshot = client.liveops.export_cache()   # JSON-safe dict
+client.liveops.import_cache(snapshot)      # returns imported entries
+client.liveops.invalidate_cache()          # or per resource/environment
+
+# player helpers; fetching campaigns records exposure:
+campaigns = client.liveops.player_campaigns(player_token)
+client.liveops.trigger_campaign(player_token, "welcome-back")
+client.liveops.claim_reward(player_token, "daily-login")
+
+# growth attribution:
+code = client.growth.mint_code(player_token, "launch-referrals")
+claim = client.growth.claim_referral(player_token, code.code)
+```
+
+Owner helpers (`preview_config`, `draft_config`, `publish_config`,
+`rollback_config`, `config_revisions`, campaign create/update/list/transition/
+outcomes, reward create/list, `growth.create_program`/`list_programs`) send
+the private token — construct the client with it only in server-side tooling,
+never in a shipped game client. Raw reads (`fetch_config`/`fetch_events`)
+remain available when you want to manage validators yourself.
 
 ## Exactly-once mutations with operation IDs
 

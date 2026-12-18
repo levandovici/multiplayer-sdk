@@ -51,6 +51,19 @@ struct TokenBudget {
     }
 };
 
+
+template<typename Headers>
+inline std::optional<std::string> etagFromHeaders(const Headers& headers) {
+    for (const auto& kv : headers) {
+        std::string name = kv.first;
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        if (name == "etag") return kv.second;
+    }
+    return std::nullopt;
+}
+
 /// Base class for all API responses
 struct ApiResponse {
     /// Indicates whether the API request was successful
@@ -62,6 +75,9 @@ struct ApiResponse {
     /// HTTP status evidence for the response, populated by the SDK transport
     /// rather than the response body. Zero when no HTTP exchange completed.
     long httpStatus = 0;
+
+    /// Transport-populated strong validator when an endpoint supplies ETag.
+    std::optional<std::string> etag;
 
     /// Transport-populated local mirror of X-Token-* response headers.
     TokenBudget tokenBudget;

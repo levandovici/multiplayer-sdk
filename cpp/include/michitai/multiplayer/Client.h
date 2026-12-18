@@ -85,9 +85,13 @@ public:
     /// @param includePrivateToken Send the admin X-Api-Private-Token header
     /// @return Deserialized API response of type T
     template<typename T>
-    T get(const std::string& url, const std::string& playerToken = "", bool includePrivateToken = false) {
+    T get(const std::string& url, const std::string& playerToken = "", bool includePrivateToken = false,
+          const std::map<std::string, std::string>& extraHeaders = {}) {
         auto headers = authHeaders(playerToken, includePrivateToken);
         headers.emplace("Content-Type", "application/json");
+        for (const auto& kv : extraHeaders) {
+            headers[kv.first] = kv.second;
+        }
         cpr::Response response = cpr::Get(
             cpr::Url{url},
             headers,
@@ -109,13 +113,14 @@ public:
         }
         
         try {
-            nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
+            nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             
-            if (!result.success) {
+            if (!result.success && !response.text.empty()) {
                 logger_->error("API Error: " + result.error);
             }
             
@@ -130,6 +135,7 @@ public:
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             return result;
         }
     }
@@ -173,13 +179,14 @@ public:
         }
         
         try {
-            nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
+            nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             
-            if (!result.success) {
+            if (!result.success && !response.text.empty()) {
                 logger_->error("API Error: " + result.error);
             }
             
@@ -194,6 +201,7 @@ public:
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             return result;
         }
     }
@@ -233,13 +241,14 @@ public:
         }
         
         try {
-            nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
+            nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             
-            if (!result.success) {
+            if (!result.success && !response.text.empty()) {
                 logger_->error("API Error: " + result.error);
             }
             
@@ -254,6 +263,7 @@ public:
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             return result;
         }
     }
@@ -289,13 +299,14 @@ public:
         }
         
         try {
-            nlohmann::json jsonResponse = nlohmann::json::parse(response.text);
+            nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             
-            if (!result.success) {
+            if (!result.success && !response.text.empty()) {
                 logger_->error("API Error: " + result.error);
             }
             
@@ -310,6 +321,7 @@ public:
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
+            result.etag = etagFromHeaders(response.header);
             return result;
         }
     }

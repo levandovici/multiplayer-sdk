@@ -26,6 +26,9 @@ public abstract class ApiResponse {
     @JsonIgnore
     private TokenBudget tokenBudget;
 
+    @JsonIgnore
+    private String etag;
+
     public boolean isSuccess() {
         return success;
     }
@@ -83,6 +86,17 @@ public abstract class ApiResponse {
      * Transport-populated local mirror of X-Token-* response headers. Null when
      * no HTTP exchange completed or the server supplied no budget headers.
      */
+    /**
+     * Transport-populated strong validator when an endpoint supplies ETag.
+     */
+    public String getEtag() {
+        return etag;
+    }
+
+    public void setEtag(String etag) {
+        this.etag = etag;
+    }
+
     public TokenBudget getTokenBudget() {
         return tokenBudget;
     }
