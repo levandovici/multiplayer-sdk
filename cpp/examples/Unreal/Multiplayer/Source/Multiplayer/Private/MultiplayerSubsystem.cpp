@@ -1,0 +1,160 @@
+#include "MultiplayerSubsystem.h"
+
+#include "MultiplayerJson.h"
+
+void UMultiplayerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Transport = CreateMultiplayerHttpTransport();
+}
+
+void UMultiplayerSubsystem::Deinitialize()
+{
+	// Cancel every in-flight request before the game instance dies. Transport
+	// Shutdown guarantees no callback fires afterwards, so the TFunctions we
+	// handed out never write into torn-down objects.
+	bShutdown = true;
+	if (Transport.IsValid())
+	{
+		Transport->Shutdown();
+		Transport.Reset();
+	}
+	Super::Deinitialize();
+}
+
+bool UMultiplayerSubsystem::IsConfigured() const
+{
+	return !ApiToken.IsEmpty();
+}
+
+void UMultiplayerSubsystem::Configure(const FString& InApiToken, const FString& InBaseUrl)
+{
+	ApiToken = InApiToken;
+	if (!InBaseUrl.IsEmpty())
+	{
+		BaseUrl = InBaseUrl;
+		while (BaseUrl.EndsWith(TEXT("/")))
+		{
+			BaseUrl.RemoveAt(BaseUrl.Len() - 1);
+		}
+	}
+}
+
+void UMultiplayerSubsystem::SetTransportForTesting(TSharedPtr<IMultiplayerTransport> InTransport)
+{
+	if (Transport.IsValid())
+	{
+		Transport->Shutdown();
+	}
+	Transport = MoveTemp(InTransport);
+}
+
+void UMultiplayerSubsystem::Send(const FString& Verb, const FString& Endpoint, const FString& BodyJson,
+	const FString& PlayerToken, TFunction<void(const FMultiplayerResponse&)> OnComplete)
+{
+	if (bShutdown || !Transport.IsValid() || ApiToken.IsEmpty())
+	{
+		FMultiplayerResponse Failure;
+		Failure.bTransportError = true;
+		Failure.TransportError = ApiToken.IsEmpty() ? TEXT("subsystem is not configured") : TEXT("subsystem is shut down");
+		if (OnComplete) OnComplete(Failure);
+		return;
+	}
+
+	FMultiplayerRequest Request;
+	Request.Verb = Verb;
+	Request.Url = BaseUrl + TEXT("/") + Endpoint;
+	Request.BodyJson = BodyJson;
+	Request.ApiToken = ApiToken;
+	Request.PlayerToken = PlayerToken;
+	Transport->Send(Request, MoveTemp(OnComplete));
+}
+
+void UMultiplayerSubsystem::RegisterPlayer(const FString& PlayerName, TFunction<void(const FMultiplayerRegisterResult&)> OnComplete)
+{
+	Send(TEXT("POST"), TEXT("game_players.php/register"), MichitaiMultiplayerJson::SerializeRegisterRequest(PlayerName), FString(),
+		[OnComplete](const FMultiplayerResponse& Response)
+		{
+			if (Response.bTransportError)
+			{
+				FMultiplayerRegisterResult Result;
+				Result.Error = Response.TransportError;
+				if (OnComplete) OnComplete(Result);
+				return;
+			}
+			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseRegisterResponse(Response.Body, Response.HttpStatus));
+		});
+}
+
+void UMultiplayerSubsystem::AuthenticatePlayer(const FString& PlayerToken, TFunction<void(const FMultiplayerAuthResult&)> OnComplete)
+{
+	Send(TEXT("PUT"), TEXT("game_players.php/login"), FString(), PlayerToken,
+		[OnComplete](const FMultiplayerResponse& Response)
+		{
+			if (Response.bTransportError)
+			{
+				FMultiplayerAuthResult Result;
+				Result.Error = Response.TransportError;
+				if (OnComplete) OnComplete(Result);
+				return;
+			}
+			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseAuthResponse(Response.Body, Response.HttpStatus));
+		});
+}
+
+void UMultiplayerSubsystem::Heartbeat(const FString& PlayerToken, TFunction<void(const FMultiplayerSimpleResult&)> OnComplete)
+{
+	Send(TEXT("POST"), TEXT("game_players.php/heartbeat"), FString(), PlayerToken,
+		[OnComplete](const FMultiplayerResponse& Response)
+		{
+			if (Response.bTransportError)
+			{
+				FMultiplayerSimpleResult Result;
+				Result.Error = Response.TransportError;
+				if (OnComplete) OnComplete(Result);
+				return;
+			}
+			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseSimpleResponse(Response.Body, Response.HttpStatus));
+		});
+}
+
+void UMultiplayerSubsystem::GetServerTime(TFunction<void(const FMultiplayerTimeResult&)> OnComplete)
+{
+	Send(TEXT("GET"), TEXT("time.php"), FString(), FString(),
+		[OnComplete](const FMultiplayerResponse& Response)
+		{
+			if (Response.bTransportError)
+			{
+				FMultiplayerTimeResult Result;
+				Result.Error = Response.TransportError;
+				if (OnComplete) OnComplete(Result);
+				return;
+			}
+			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseTimeResponse(Response.Body, Response.HttpStatus));
+		});
+}
+
+void UMultiplayerSubsystem::SubmitAnalyticsBatch(const FString& PlayerToken, const TArray<FMultiplayerAnalyticsEvent>& Events,
+	const FString& BatchId, TFunction<void(const FMultiplayerBatchReceipt&)> OnComplete)
+{
+	const FString Body = MichitaiMultiplayerJson::SerializeAnalyticsBatch(Events, BatchId);
+	if (Body.IsEmpty())
+	{
+		FMultiplayerBatchReceipt Result;
+		Result.Error = TEXT("invalid batch: needs 1-25 events and v4-shaped batch/event/session ids");
+		if (OnComplete) OnComplete(Result);
+		return;
+	}
+	Send(TEXT("POST"), TEXT("events.php/batch"), Body, PlayerToken,
+		[OnComplete](const FMultiplayerResponse& Response)
+		{
+			if (Response.bTransportError)
+			{
+				FMultiplayerBatchReceipt Result;
+				Result.Error = Response.TransportError;
+				if (OnComplete) OnComplete(Result);
+				return;
+			}
+			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseBatchReceipt(Response.Body, Response.HttpStatus));
+		});
+}

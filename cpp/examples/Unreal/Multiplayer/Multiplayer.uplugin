@@ -1,0 +1,20 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "Michitai Multiplayer",
+	"Description": "Thin Unreal Engine adapter for the Michitai Multiplayer REST API: player registration, authentication, heartbeat, server time, durable analytics batches, cache-aware LiveOps config/events, campaigns, rewards, growth referrals and the DVS v1 deterministic replay verifier. Desktop-first preview; see README.md for the honest scope.",
+	"Category": "Network",
+	"CreatedBy": "Michitai",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "Multiplayer",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
