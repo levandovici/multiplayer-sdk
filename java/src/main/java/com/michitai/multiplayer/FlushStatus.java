@@ -1,0 +1,6 @@
+package com.michitai.multiplayer;
+
+public enum FlushStatus {
+    DISABLED, PAUSED, BUSY, EMPTY, EXPIRED, ACCEPTED, PLAYER_CAP, OWNER_QUOTA, THROTTLED,
+    REJECTED, UNAVAILABLE, REFRESH_HOME
+}

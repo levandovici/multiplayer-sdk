@@ -33,6 +33,7 @@ public class Client {
     private final ObjectMapper objectMapper;
     private volatile boolean debugLogging = false;
     private final TokenBudget tokenBudget = new TokenBudget();
+    private final Analytics analytics;
 
     /**
      * Enable verbose request/response body logging. Default false — response
@@ -74,6 +75,7 @@ public class Client {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(30))
             .build();
+        this.analytics = new Analytics(this);
     }
 
     /**
@@ -125,6 +127,16 @@ public class Client {
     /** Best-effort local token budget mirror updated from every response. */
     public TokenBudget getTokenBudget() {
         return tokenBudget;
+    }
+
+    /** Optional memory-only schema-one analytics queue. Disabled until explicitly initialized. */
+    public Analytics getAnalytics() {
+        return analytics;
+    }
+
+    /** Probe optional features advertised by the authenticated game home. Older homes may return 404. */
+    public GameCapabilities getCapabilities() throws IOException {
+        return send("GET", url("capabilities.php"), null, GameCapabilities.class);
     }
 
     /**
