@@ -13,6 +13,7 @@ Quick start::
     print(room.room_id)
 """
 
+from .analytics import Analytics, AnalyticsFlushResult, CapabilitiesResponse, FlushStatus, TrackResult
 from .api_response import ApiResponse, BanInfo, SuccessResponse
 from .client import Client
 from .errors import (
@@ -47,10 +48,15 @@ from .rooms.realtime import (
 from .rooms.updates import Updates
 from .time import Time
 
-__version__ = "1.2.0a1"
+__version__ = "1.3.0a1"
 
 __all__ = [
     "Client",
+    "Analytics",
+    "AnalyticsFlushResult",
+    "CapabilitiesResponse",
+    "FlushStatus",
+    "TrackResult",
     "ApiResponse",
     "BanInfo",
     "SuccessResponse",

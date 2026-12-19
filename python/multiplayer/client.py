@@ -69,6 +69,7 @@ class Client:
         from .time.time import Time
         from .liveops.liveops import LiveOps
         from .growth.growth import Growth
+        from .analytics.analytics import Analytics
 
         self.players = Players(self)
         self.rooms = Rooms(self)
@@ -83,6 +84,7 @@ class Client:
         self.regions = Regions(self)
         self.liveops = LiveOps(self)
         self.growth = Growth(self)
+        self.analytics = Analytics(self)
 
     @property
     def api_token(self) -> str:

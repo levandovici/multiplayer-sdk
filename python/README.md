@@ -64,6 +64,7 @@ if supports_route_capability(resolution, "discovery_v2"):
 | `client.leaderboard` | `leaderboard.php` | ranked queries on player-data fields |
 | `client.games` | `game_players.php/list`, `game_data.php/game/*` | list all players, get/update global game data |
 | `client.time` | `time.php` | server UTC time, optional offset |
+| `client.analytics` | `capabilities.php`, `events.php/batch` | explicit memory-only gameplay analytics batching |
 | `client.liveops` / `client.growth` | `liveops.php/*` | config/events, campaigns, rewards, referrals |
 | `Realtime` | `realtime.php/token` + `realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
@@ -71,6 +72,30 @@ All responses are dataclasses extending `ApiResponse` — check `response.succes
 `response.error`, `response.error_type` (typed enum) and `response.error_message`.
 Optional `data_cls`/`rules_cls` arguments deserialize nested payloads
 (`player_data`, `rules`, `data`, …) into your own dataclasses.
+
+## Gameplay analytics preview
+
+`client.analytics` is an explicit memory-only schema-1 queue. Collection stays
+disabled until the game passes a player token and explicit permission to
+`initialize()`; the client then probes `capabilities.php` and enables only when
+the authoritative home advertises `analytics_batch` schema 1. A missing route,
+disabled policy or unfamiliar schema fails closed.
+
+```python
+if client.analytics.initialize(player_token, permission=True):
+    client.analytics.track_session_started()   # or track("level_completed", ...)
+    result = client.analytics.flush()          # deliberate attempt; no auto-retry
+    print(result.status, result.accepted, result.retry_after)
+```
+
+Schema 1 currently accepts the ten documented session/tutorial/level/room/match
+event names with properties fixed to `{"platform": "desktop"}`. Batch, session
+and event IDs are lowercase UUIDv4 values. If a flush outcome is ambiguous the
+exact pending payload is retained for a deliberate identical replay; validated
+requests can cost tokens even when replayed. `pause()`, `resume()` and
+`shutdown()` control the local queue. There is no disk persistence or
+background worker, so persist the serialized batch yourself if the game needs
+process-crash durability.
 
 ## LiveOps and growth
 

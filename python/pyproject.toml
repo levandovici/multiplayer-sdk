@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "michitai-multiplayer"
-version = "1.2.0a1"
+version = "1.3.0a1"
 description = "Official Python SDK for the Michitai Multiplayer API (api.michitai.com)"
 readme = "README.md"
 license = { text = "Michitai Service SDK License (proprietary, service-only). Copyright (c) 2026 Nichita Levandovici. See https://api.michitai.com/SDK-LICENSE." }
