@@ -32,6 +32,7 @@ FetchContent_MakeAvailable(cpr)
 # SDK library
 add_library(multiplayer_sdk STATIC
   src/Client.cpp
+  src/Analytics.cpp
 )
 
 # Public headers

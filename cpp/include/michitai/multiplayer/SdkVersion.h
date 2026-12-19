@@ -1,5 +1,5 @@
 #pragma once
 
 namespace michitai::multiplayer {
-inline constexpr char SDK_VERSION[] = "1.3.0-alpha.2";
+inline constexpr char SDK_VERSION[] = "1.4.0-alpha.1";
 }

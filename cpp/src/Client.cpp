@@ -28,6 +28,7 @@ Client::Client(const std::string& apiToken,
     , apiPrivateToken_(apiPrivateToken)
     , baseUrl_(baseUrl)
     , logger_(logger ? logger : std::make_shared<ConsoleLogger>())
+    , analytics_(*this)
 {
     // Ensure baseUrl doesn't end with a slash
     if (!baseUrl_.empty() && baseUrl_.back() == '/') {

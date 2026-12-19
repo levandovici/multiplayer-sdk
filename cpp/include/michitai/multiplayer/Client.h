@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 #include "ApiResponse.h"
 #include "Types.h"
+#include "Analytics/Analytics.h"
 
 namespace michitai {
 namespace multiplayer {
@@ -66,6 +67,12 @@ public:
     /// Best-effort local token budget mirror updated from every response.
     TokenBudget& getTokenBudget() { return tokenBudget_; }
     const TokenBudget& getTokenBudget() const { return tokenBudget_; }
+
+    /// Optional memory-only schema-one analytics queue. Disabled until explicitly initialized.
+    Analytics& getAnalytics() { return analytics_; }
+
+    /// Probe optional features advertised by the authenticated game home. Older homes may return 404.
+    GameCapabilities getCapabilities() { return get<GameCapabilities>(url("capabilities.php")); }
 
     /// Enable verbose request/response body logging. Default off — response
     /// bodies can contain credentials; keep disabled in production builds.
@@ -333,6 +340,7 @@ private:
     std::shared_ptr<ILogger> logger_;
     bool debugLogging_ = false;
     TokenBudget tokenBudget_;
+    Analytics analytics_;
 
     /// Build the auth headers for a request: API token always, player/admin
     /// tokens only when the endpoint requires them.
