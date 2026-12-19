@@ -27,7 +27,7 @@ namespace Michitai.Multiplayer
         /// <summary>Best-effort local token budget mirror updated from every response.</summary>
         public readonly TokenBudget TokenBudget = new TokenBudget();
 
-        /// <summary>Optional, memory-only session events. Disabled until explicitly initialized.</summary>
+        /// <summary>Optional, memory-only schema-1 gameplay events. Disabled until explicitly initialized.</summary>
         public SessionAnalytics Analytics { get; }
 
         /// <summary>Probe the current home. Older homes may return 404.</summary>
