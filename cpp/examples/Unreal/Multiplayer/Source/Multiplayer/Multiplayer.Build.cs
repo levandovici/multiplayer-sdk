@@ -17,7 +17,10 @@ public class Multiplayer : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"HTTP",
-			"Json"
+			"Json",
+			"WebSockets",
+			"Sockets",
+			"Networking"
 		});
 	}
 }

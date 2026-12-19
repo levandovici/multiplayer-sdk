@@ -199,7 +199,24 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             CancelRecovery();
             await DropTransportAsync();
             var session = Interlocked.Increment(ref _sessionEpoch);
-            return await ConnectOnceAsync(realtimeToken, _realtimeWebSocketUrl, session);
+            var connected = await ConnectOnceAsync(realtimeToken, _realtimeWebSocketUrl, session);
+            if (!connected)
+            {
+                return false;
+            }
+            // An open socket is not yet a usable session: the relay admits the
+            // player and answers with the connected envelope carrying the
+            // connection id and UDP coordinates everything downstream depends
+            // on. Wait like the recovery path already does — returning early
+            // raced every immediate ConnectUdpAsync call.
+            var ready = await WaitConnectionReadyAsync(session, TimeSpan.FromSeconds(5), CancellationToken.None);
+            if (!ready)
+            {
+                Interlocked.Increment(ref _sessionEpoch);
+                await DropTransportAsync();
+                return false;
+            }
+            return true;
         }
 
         private async Task<bool> ConnectOnceAsync(string realtimeToken, string realtimeWebSocketUrl, int session)

@@ -11,6 +11,8 @@
 #include "MultiplayerTypes.h"
 #include "MultiplayerLiveOpsTypes.h"
 #include "MultiplayerTransport.h"
+#include "MultiplayerRooms.h"
+#include "MultiplayerRealtime.h"
 #include "MultiplayerSubsystem.generated.h"
 
 /** Validator-cache entry for cache-aware LiveOps reads. */
@@ -65,7 +67,7 @@ public:
 		const FString& BatchId, TFunction<void(const FMultiplayerBatchReceipt&)> OnComplete);
 
 	/** Raw GET /api/liveops.php/config. Revision pins a revision; Etag is sent
-	 *  as If-None-Match for conditional reads. No player token — published
+	 *  as If-None-Match for conditional reads. No player token ï¿½ published
 	 *  config is game-key-only and never carries secrets. */
 	void FetchLiveOpsConfig(const FString& Environment, int32 Revision, const FString& Etag,
 		TFunction<void(const FMultiplayerLiveOpsConfigResult&)> OnComplete);
@@ -97,12 +99,12 @@ public:
 	/** Drops one resource/environment ("config"/"events") or everything when empty. */
 	void InvalidateLiveOpsCache(const FString& Resource, const FString& Environment);
 
-	/** GET /api/liveops.php/player/campaigns — eligible active campaigns.
+	/** GET /api/liveops.php/player/campaigns ï¿½ eligible active campaigns.
 	 *  Fetching records exposure server-side; cache the result in game code. */
 	void GetPlayerCampaigns(const FString& PlayerToken, const FString& Environment,
 		TFunction<void(const FMultiplayerCampaignsResult&)> OnComplete);
 
-	/** POST /api/liveops.php/player/campaigns/trigger — replays deduplicate. */
+	/** POST /api/liveops.php/player/campaigns/trigger ï¿½ replays deduplicate. */
 	void TriggerCampaign(const FString& PlayerToken, const FString& CampaignId, const FString& Environment,
 		TFunction<void(const FMultiplayerCampaignTriggerResult&)> OnComplete);
 
@@ -110,15 +112,65 @@ public:
 	void SetCampaignOptOut(const FString& PlayerToken, bool bOptOut,
 		TFunction<void(const FMultiplayerOptOutResult&)> OnComplete);
 
-	/** POST /api/liveops.php/rewards/{rewardId}/claim — same-period replay never grants twice. */
+	/** POST /api/liveops.php/rewards/{rewardId}/claim ï¿½ same-period replay never grants twice. */
 	void ClaimReward(const FString& PlayerToken, const FString& RewardId, const FString& Environment,
 		TFunction<void(const FMultiplayerRewardClaimResult&)> OnComplete);
 
-	/** POST /api/growth.php/codes — mint or return the stable referral code. */
+	/** POST /api/growth.php/codes ï¿½ mint or return the stable referral code. */
 	void MintReferralCode(const FString& PlayerToken, const FString& ProgramId, const FString& Environment,
 		TFunction<void(const FMultiplayerReferralCodeResult&)> OnComplete);
 
-	/** POST /api/growth.php/referrals — record one attribution; replays preserve the original. */
+	/**
+	 * POST /api/game_room.php/create â€” creates the room and places the caller
+	 * as host. Retrying after an ambiguous outcome must reuse the identical
+	 * OperationId and body â€” the server replays the stored receipt instead of
+	 * double-creating. MaxPlayers is clamped server-side to the 2-16 range.
+	 */
+	void CreateRoom(const FString& PlayerToken, const FString& RoomName, int32 MaxPlayers, bool bRealtime,
+		bool bHostSwitch, const FString& OperationId,
+		TFunction<void(const FMultiplayerRoomCreateResult&)> OnComplete);
+
+	/** POST /api/game_room.php/{roomId}/join â€” JoinToken bypasses the password. */
+	void JoinRoom(const FString& PlayerToken, const FString& RoomId, const FString& JoinToken,
+		const FString& OperationId, TFunction<void(const FMultiplayerRoomJoinResult&)> OnComplete);
+
+	/** POST /api/game_room.php/leave. */
+	void LeaveRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerRoomLeaveResult&)> OnComplete);
+
+	/** GET /api/game_room.php/current â€” the room document stays raw JSON. */
+	void GetCurrentRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerCurrentRoomResult&)> OnComplete);
+
+	/**
+	 * POST /api/game_room.php/updates â€” the cross-player exchange channel.
+	 * DataJson is an arbitrary JSON document string re-shaped losslessly.
+	 */
+	void SendRoomUpdate(const FString& PlayerToken, const FString& Type, const FString& DataJson,
+		EMultiplayerRoomTarget Target, const FString& OperationId,
+		TFunction<void(const FMultiplayerRoomUpdatesResult&)> OnComplete);
+
+	/**
+	 * POST /api/game_room.php/updates/poll â€” incremental pull. Pass the
+	 * LastUpdate cursor from the previous response (empty on the first call).
+	 */
+	void PollRoomUpdates(const FString& PlayerToken, EMultiplayerRoomTarget FromPlayers, const FString& LastUpdate,
+		TFunction<void(const FMultiplayerRoomPollResult&)> OnComplete);
+
+	/**
+	 * POST /api/realtime.php/token â€” mints the realtime credential for the
+	 * caller's current realtime-enabled room.
+	 */
+	void MintRealtimeToken(const FString& PlayerToken, const FString& OperationId,
+		TFunction<void(const FMultiplayerRealtimeTokenResult&)> OnComplete);
+
+	/**
+	 * Creates a realtime client and connects both lanes. The caller keeps the
+	 * shared pointer alive; events arrive on the game thread. Reconnection in
+	 * this preview is caller-driven: Close, mint or reuse credentials, connect
+	 * again.
+	 */
+	TSharedPtr<FMultiplayerRealtimeClient> ConnectRealtime(const FMultiplayerRealtimeTokenResult& TokenResult);
+
+	/** POST /api/growth.php/referrals ï¿½ record one attribution; replays preserve the original. */
 	void ClaimReferral(const FString& PlayerToken, const FString& Code, const FString& Environment,
 		TFunction<void(const FMultiplayerReferralClaimResult&)> OnComplete);
 
