@@ -43,9 +43,19 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Standalone test harness for the Michitai Multiplayer Java SDK.
@@ -86,10 +96,23 @@ public class SdkTests {
         Map<String, String> headers;
     }
 
+    private static class StubResponse {
+        final int status;
+        final String body;
+
+        StubResponse(int status, String body) {
+            this.status = status;
+            this.body = body;
+        }
+    }
+
     private static class MockApi {
         final HttpServer server;
-        final Map<String, String> responses = new HashMap<>();
-        final Map<String, RecordedRequest> requests = new HashMap<>();
+        final Map<String, String> responses = new ConcurrentHashMap<>();
+        final Map<String, RecordedRequest> requests = new ConcurrentHashMap<>();
+        final Map<String, List<RecordedRequest>> history = new ConcurrentHashMap<>();
+        final Map<String, ConcurrentLinkedDeque<StubResponse>> queued = new ConcurrentHashMap<>();
+        final Map<String, Long> delays = new ConcurrentHashMap<>();
 
         MockApi() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -101,8 +124,20 @@ public class SdkTests {
             responses.put(path, json);
         }
 
+        void queue(String path, int status, String json) {
+            queued.computeIfAbsent(path, key -> new ConcurrentLinkedDeque<>()).add(new StubResponse(status, json));
+        }
+
+        void delay(String path, long millis) {
+            delays.put(path, millis);
+        }
+
         RecordedRequest lastRequest(String path) {
             return requests.get(path);
+        }
+
+        List<RecordedRequest> requests(String path) {
+            return history.computeIfAbsent(path, key -> new CopyOnWriteArrayList<>());
         }
 
         String baseUrl() {
@@ -125,8 +160,21 @@ public class SdkTests {
             ex.getRequestHeaders().forEach((k, v) ->
                 rec.headers.put(k.toLowerCase(), String.join(",", v)));
             requests.put(path, rec);
+            history.computeIfAbsent(path, key -> new CopyOnWriteArrayList<>()).add(rec);
 
-            String json = responses.getOrDefault(path, "{\"success\":false,\"error\":\"Invalid endpoint\"}");
+            Long delay = delays.get(path);
+            if (delay != null && delay > 0) {
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            ConcurrentLinkedDeque<StubResponse> queue = queued.get(path);
+            StubResponse stub = queue == null ? null : queue.poll();
+            String json = stub != null ? stub.body
+                : responses.getOrDefault(path, "{\"success\":false,\"error\":\"Invalid endpoint\"}");
+            int status = stub != null ? stub.status : 200;
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("Content-Type", "application/json");
             ex.getResponseHeaders().set("X-Token-Remaining", "98");
@@ -134,11 +182,37 @@ public class SdkTests {
             ex.getResponseHeaders().set("X-Player-Token-Daily-Remaining", "41");
             ex.getResponseHeaders().set("X-Player-Token-Monthly-Remaining", "490");
             ex.getResponseHeaders().set("X-Player-Token-Reset", "600");
-            ex.sendResponseHeaders(200, bytes.length);
+            ex.sendResponseHeaders(status, bytes.length);
             try (OutputStream os = ex.getResponseBody()) {
                 os.write(bytes);
             }
         }
+    }
+
+    private static final String UUID_V4_PATTERN =
+        "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+
+    private static String capabilitiesJson(int maxEvents, int maxBytes, int schema, boolean includeFeature) {
+        String feature = includeFeature
+            ? ",\"features\":{\"analytics_batch\":{\"schema\":" + schema
+              + ",\"limits\":{\"max_events\":" + maxEvents + ",\"max_batch_bytes\":" + maxBytes + "}}}"
+            : ",\"features\":{}";
+        return "{\"success\":true,\"schema\":1" + feature + "}";
+    }
+
+    private static String acceptedJson(int accepted, int duplicates) {
+        return "{\"success\":true,\"accepted\":" + accepted + ",\"duplicates\":" + duplicates
+            + ",\"request_id\":\"0123456789abcdef0123456789abcdef\"}";
+    }
+
+    private static String analyticsErrorJson(String code, int retryAfter) {
+        return "{\"success\":false,\"error\":\"" + code + "\",\"code\":\"" + code
+            + "\",\"retry_after\":" + retryAfter
+            + ",\"request_id\":\"0123456789abcdef0123456789abcdef\"}";
+    }
+
+    private static Client analyticsClient(MockApi api) {
+        return new Client("PUB", "", api.baseUrl(), null);
     }
 
     // ====================== Payload types ======================
@@ -541,6 +615,281 @@ public class SdkTests {
         return Client.JSON_MAPPER.readTree(json);
     }
 
+    private static void testAnalyticsWireContract() throws Exception {
+        System.out.println("[TEST] schema-one analytics wire contract");
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            UUID session = UUID.fromString("11111111-1111-4111-8111-111111111111");
+            check(analytics.initialize("PLAYER", true), "analytics initialize");
+            check(analytics.isEnabled(), "analytics enabled");
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(session, Instant.parse("2026-12-19T01:02:03Z")),
+                "analytics queue session_started");
+            AnalyticsFlushResult result = analytics.flush();
+            eq(FlushStatus.ACCEPTED, result.getStatus(), "analytics flush accepted");
+            eq(202, result.getHttpStatus(), "analytics accepted HTTP status");
+            eq(1, result.getAccepted(), "analytics accepted count");
+            eq(0, result.getDuplicates(), "analytics duplicate count");
+            eq(0, analytics.getCount(), "analytics accepted batch removed");
+
+            eq(1, api.requests("capabilities.php").size(), "one capability probe");
+            RecordedRequest caps = api.requests("capabilities.php").get(0);
+            eq("GET", caps.method, "capability probe uses GET");
+            check(!caps.headers.containsKey("x-game-player-token"), "capability probe remains game scoped");
+            eq(1, api.requests("events.php/batch").size(), "one analytics batch post");
+            RecordedRequest batch = api.requests("events.php/batch").get(0);
+            eq("POST", batch.method, "analytics flush uses POST");
+            eq("PLAYER", batch.headers.get("x-game-player-token"), "analytics player token header");
+            JsonNode body = parse(batch.body);
+            eq(3, body.size(), "analytics batch root exact key count");
+            eq(1, body.get("schema").asInt(), "analytics batch schema one");
+            check(body.get("batch_id").asText().matches(UUID_V4_PATTERN), "analytics batch lowercase UUIDv4");
+            eq(1, body.get("events").size(), "analytics batch one event");
+            JsonNode event = body.get("events").get(0);
+            eq(5, event.size(), "analytics event exact key count");
+            check(event.get("event_id").asText().matches(UUID_V4_PATTERN), "analytics event lowercase UUIDv4");
+            eq(session.toString(), event.get("session_id").asText(), "analytics session id stable");
+            eq("session_started", event.get("name").asText(), "analytics event name");
+            eq("2026-12-19T01:02:03Z", event.get("occurred_at").asText(), "analytics whole-second UTC");
+            eq(1, event.get("properties").size(), "analytics properties exact object");
+            eq("desktop", event.get("properties").get("platform").asText(), "analytics fixed desktop platform");
+            check(!event.has("timestamp"), "analytics client timestamp not serialized");
+            check(batch.body.getBytes(StandardCharsets.UTF_8).length <= 65536, "analytics batch byte ceiling");
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsInitializationFailClosed() throws Exception {
+        System.out.println("[TEST] analytics initialization fail-closed");
+        MockApi api = new MockApi();
+        try {
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(!analytics.initialize("PLAYER", false), "analytics no permission");
+            check(!analytics.initialize("", true), "analytics no player token");
+            eq(0, api.requests("capabilities.php").size(), "no unauthorized capability probe");
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, false));
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 2, true));
+            api.queue("capabilities.php", 404, "{\"success\":false,\"error\":\"not_found\"}");
+            api.queue("capabilities.php", 500, "{\"success\":false,\"error\":\"unavailable\"}");
+            check(!analytics.initialize("PLAYER", true), "analytics absent feature refused");
+            check(!analytics.initialize("PLAYER", true), "analytics schema two refused");
+            check(!analytics.initialize("PLAYER", true), "analytics 404 older home refused");
+            check(!analytics.initialize("PLAYER", true), "analytics unavailable probe refused");
+            eq(4, api.requests("capabilities.php").size(), "one probe per initialization outcome");
+            check(!analytics.isEnabled(), "analytics remains disabled");
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsValidation() throws Exception {
+        System.out.println("[TEST] analytics validation and capacity");
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(10, 65536, 1, true));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "analytics validation initialize");
+            eq(10, Analytics.CLIENT_EVENTS.size(), "ten frozen event names");
+            check(Analytics.CLIENT_EVENTS.contains("match_ended"), "match_ended frozen event present");
+            eq(TrackResult.INVALID_EVENT, analytics.track("not_allowlisted"), "invalid event refused");
+            eq(TrackResult.INVALID_SESSION,
+                analytics.trackSessionStarted(UUID.fromString("00000000-0000-0000-0000-000000000000"), null),
+                "non-v4 session refused");
+            Supplier<TrackResult>[] methods = new Supplier[] {
+                analytics::trackSessionStarted, analytics::trackSessionEnded,
+                analytics::trackTutorialStarted, analytics::trackTutorialCompleted,
+                analytics::trackLevelStarted, analytics::trackLevelCompleted,
+                analytics::trackRoomJoined, analytics::trackRoomLeft,
+                analytics::trackMatchStarted, analytics::trackMatchEnded
+            };
+            for (Supplier<TrackResult> method : methods) {
+                eq(TrackResult.QUEUED, method.get(), "convenience event queued");
+            }
+            eq(10, analytics.getCount(), "ten convenience events queued");
+            eq(TrackResult.FULL, analytics.trackSessionStarted(), "advertised capacity enforced");
+        } finally {
+            api.stop();
+        }
+
+        MockApi tiny = new MockApi();
+        try {
+            tiny.queue("capabilities.php", 200, capabilitiesJson(25, 80, 1, true));
+            Client tinyClient = analyticsClient(tiny);
+            Analytics tinyAnalytics = tinyClient.getAnalytics();
+            check(tinyAnalytics.initialize("PLAYER", true), "analytics byte fixture initialize");
+            eq(TrackResult.TOO_LARGE, tinyAnalytics.trackSessionStarted(), "oversized event refused");
+            eq(0, tinyAnalytics.getCount(), "oversized event not retained");
+        } finally {
+            tiny.stop();
+        }
+    }
+
+    private static void testAnalyticsPauseAndExpiry() throws Exception {
+        System.out.println("[TEST] analytics pause and expiry");
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "analytics expiry initialize");
+            analytics.pause();
+            eq(TrackResult.PAUSED, analytics.trackSessionStarted(), "track paused");
+            eq(FlushStatus.PAUSED, analytics.flush().getStatus(), "flush paused");
+            analytics.resume();
+            Instant now = Instant.now();
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(null, now.minusSeconds(86401)), "old event queued");
+            eq(FlushStatus.EXPIRED, analytics.flush().getStatus(), "old event expired before transport");
+            eq(0, analytics.getCount(), "old event discarded");
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(null, now.plusSeconds(301)), "future event queued");
+            eq(FlushStatus.EXPIRED, analytics.flush().getStatus(), "future event expired before transport");
+            eq(0, analytics.getCount(), "future event discarded");
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(), "fresh event queued");
+            eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "fresh event accepted");
+            eq(1, api.requests("events.php/batch").size(), "expired events never sent");
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsAmbiguousReplay() throws Exception {
+        System.out.println("[TEST] analytics ambiguous failure replay");
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 500, "{\"success\":false,\"error\":\"unavailable\"}");
+            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "analytics replay initialize");
+            eq(TrackResult.QUEUED, analytics.trackLevelStarted(), "analytics replay event queued");
+            eq(FlushStatus.UNAVAILABLE, analytics.flush().getStatus(), "ambiguous batch unavailable");
+            eq(1, analytics.getCount(), "ambiguous batch retained");
+            eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "deliberate replay accepted");
+            eq(0, analytics.getCount(), "replayed batch removed");
+            eq(2, api.requests("events.php/batch").size(), "two batch attempts");
+            eq(api.requests("events.php/batch").get(0).body,
+                api.requests("events.php/batch").get(1).body,
+                "ambiguous replay preserves exact bytes and IDs");
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsMalformedAndQuota() throws Exception {
+        System.out.println("[TEST] analytics malformed receipt and quota replay");
+        MockApi malformedApi = new MockApi();
+        try {
+            malformedApi.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            malformedApi.queue("events.php/batch", 202, acceptedJson(0, 0));
+            malformedApi.queue("events.php/batch", 202, acceptedJson(1, 0));
+            Client client = analyticsClient(malformedApi);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "malformed receipt initialize");
+            eq(TrackResult.QUEUED, analytics.trackMatchStarted(), "malformed receipt event queued");
+            eq(FlushStatus.UNAVAILABLE, analytics.flush().getStatus(), "malformed accepted receipt fail-closed");
+            eq(1, analytics.getCount(), "malformed receipt batch retained");
+            eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "malformed receipt replay accepted");
+            eq(malformedApi.requests("events.php/batch").get(0).body,
+                malformedApi.requests("events.php/batch").get(1).body,
+                "malformed receipt replay preserves bytes");
+        } finally {
+            malformedApi.stop();
+        }
+
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 429, analyticsErrorJson("token_quota_exceeded", 9));
+            api.queue("events.php/batch", 429, analyticsErrorJson("player_token_cap", 0));
+            api.queue("events.php/batch", 429, analyticsErrorJson("rate_limited", 3));
+            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "quota initialize");
+            eq(TrackResult.QUEUED, analytics.trackRoomJoined(), "quota event queued");
+            AnalyticsFlushResult ownerQuota = analytics.flush();
+            eq(FlushStatus.OWNER_QUOTA, ownerQuota.getStatus(), "owner quota typed");
+            eq(9, ownerQuota.getRetryAfter(), "owner quota retry-after typed");
+            eq(1, analytics.getCount(), "owner quota batch retained");
+            eq(FlushStatus.PLAYER_CAP, analytics.flush().getStatus(), "player cap typed");
+            eq(FlushStatus.THROTTLED, analytics.flush().getStatus(), "unknown 429 conservative throttled");
+            eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "quota replay accepted");
+            eq(4, api.requests("events.php/batch").size(), "four quota batch attempts");
+            String first = api.requests("events.php/batch").get(0).body;
+            for (RecordedRequest request : api.requests("events.php/batch")) {
+                eq(first, request.body, "quota replay byte-identical");
+            }
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsTerminalResponses() throws Exception {
+        System.out.println("[TEST] analytics terminal responses");
+        MockApi api = new MockApi();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 409, analyticsErrorJson("batch_conflict", 0));
+            api.queue("events.php/batch", 400, analyticsErrorJson("invalid_batch", 0));
+            api.queue("events.php/batch", 401, analyticsErrorJson("invalid_player_token", 0));
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 403, analyticsErrorJson("analytics_disabled", 0));
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "terminal initialize");
+            eq(TrackResult.QUEUED, analytics.trackMatchEnded(), "terminal event queued");
+            eq(FlushStatus.REJECTED, analytics.flush().getStatus(), "batch conflict rejected");
+            eq(0, analytics.getCount(), "conflicted batch dropped");
+            eq(TrackResult.QUEUED, analytics.trackMatchEnded(), "event queued after conflict");
+            eq(FlushStatus.REJECTED, analytics.flush().getStatus(), "malformed batch rejected");
+            eq(0, analytics.getCount(), "malformed batch dropped");
+            eq(TrackResult.QUEUED, analytics.trackMatchEnded(), "event queued before unauthorized");
+            eq(FlushStatus.REFRESH_HOME, analytics.flush().getStatus(), "unauthorized requires home refresh");
+            check(!analytics.isEnabled(), "unauthorized disables analytics");
+            eq(0, analytics.getCount(), "unauthorized clears analytics state");
+            eq(TrackResult.DISABLED, analytics.trackMatchEnded(), "track disabled after shutdown");
+            check(analytics.initialize("PLAYER", true), "explicit reinitialize");
+            eq(TrackResult.QUEUED, analytics.trackMatchEnded(), "event queued after reinitialize");
+            eq(FlushStatus.DISABLED, analytics.flush().getStatus(), "feature-disabled shuts down");
+            check(!analytics.isEnabled(), "feature-disabled remains disabled");
+        } finally {
+            api.stop();
+        }
+    }
+
+    private static void testAnalyticsConcurrentFlush() throws Exception {
+        System.out.println("[TEST] analytics concurrent flush busy");
+        MockApi api = new MockApi();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            api.delay("events.php/batch", 400);
+            Client client = analyticsClient(api);
+            Analytics analytics = client.getAnalytics();
+            check(analytics.initialize("PLAYER", true), "concurrency initialize");
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(), "concurrency event queued");
+            Future<AnalyticsFlushResult> first = executor.submit(analytics::flush);
+            for (int i = 0; i < 100 && api.requests("events.php/batch").isEmpty(); i++) {
+                Thread.sleep(10);
+            }
+            eq(1, api.requests("events.php/batch").size(), "first flush reached transport");
+            eq(FlushStatus.BUSY, analytics.flush().getStatus(), "concurrent flush busy");
+            eq(FlushStatus.ACCEPTED, first.get(2, TimeUnit.SECONDS).getStatus(), "first flush accepted");
+            eq(0, analytics.getCount(), "concurrent flush removed batch");
+        } finally {
+            executor.shutdownNow();
+            api.stop();
+        }
+    }
+
     // ====================== Main ======================
 
 
@@ -629,6 +978,14 @@ public class SdkTests {
             testErrorResponse(api, client);
             testErrorConverter();
             testResolveGameDiscoveryV2(api, client);
+            testAnalyticsWireContract();
+            testAnalyticsInitializationFailClosed();
+            testAnalyticsValidation();
+            testAnalyticsPauseAndExpiry();
+            testAnalyticsAmbiguousReplay();
+            testAnalyticsMalformedAndQuota();
+            testAnalyticsTerminalResponses();
+            testAnalyticsConcurrentFlush();
             testTokenBudget(api, client);
         } finally {
             api.stop();
