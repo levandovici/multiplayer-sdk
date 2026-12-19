@@ -25,6 +25,13 @@ namespace Michitai.Multiplayer
         /// <summary>Best-effort local token budget mirror updated from every response.</summary>
         public TokenBudget TokenBudget { get; } = new();
 
+        /// <summary>Optional memory-only schema-one analytics queue. Disabled until explicitly initialized.</summary>
+        public Analytics Analytics { get; internal set; }
+
+        /// <summary>Probe optional features advertised by the authenticated game home. Older homes may return 404.</summary>
+        public Task<GameCapabilities> GetCapabilitiesAsync(CancellationToken ct = default)
+            => Send<GameCapabilities>(HttpMethod.Get, Url("capabilities.php"), ct: ct);
+
         /// <summary>
         /// JSON serialization options used throughout the SDK.
         /// Configured for camelCase property naming and case-insensitive deserialization.
@@ -55,6 +62,7 @@ namespace Michitai.Multiplayer
             _baseUrl = baseUrl.EndsWith("/") ? baseUrl : baseUrl + "/";
             _logger = logger;
             _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            Analytics = new Analytics(this);
             _debugLogging = debugLogging;
         }
 
