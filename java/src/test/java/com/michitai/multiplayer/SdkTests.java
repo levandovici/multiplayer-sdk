@@ -37,6 +37,8 @@ import com.michitai.multiplayer.rooms.updates.Updates;
 import com.michitai.multiplayer.matchmaking.Matchmaking;
 import com.michitai.multiplayer.rooms.Rooms;
 import com.michitai.multiplayer.rooms.realtime.Realtime;
+import com.michitai.multiplayer.saves.PlayerSaveResponse;
+import com.michitai.multiplayer.saves.Saves;
 import com.michitai.multiplayer.time.ServerTimeResponse;
 
 import java.io.IOException;
@@ -44,6 +46,8 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.math.BigInteger;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -99,10 +103,16 @@ public class SdkTests {
     private static class StubResponse {
         final int status;
         final String body;
+        final String etag;
 
         StubResponse(int status, String body) {
+            this(status, body, null);
+        }
+
+        StubResponse(int status, String body, String etag) {
             this.status = status;
             this.body = body;
+            this.etag = etag;
         }
     }
 
@@ -126,6 +136,10 @@ public class SdkTests {
 
         void queue(String path, int status, String json) {
             queued.computeIfAbsent(path, key -> new ConcurrentLinkedDeque<>()).add(new StubResponse(status, json));
+        }
+
+        void queue(String path, int status, String json, String etag) {
+            queued.computeIfAbsent(path, key -> new ConcurrentLinkedDeque<>()).add(new StubResponse(status, json, etag));
         }
 
         void delay(String path, long millis) {
@@ -177,6 +191,9 @@ public class SdkTests {
             int status = stub != null ? stub.status : 200;
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("Content-Type", "application/json");
+            if (stub != null && stub.etag != null) {
+                ex.getResponseHeaders().set("ETag", stub.etag);
+            }
             ex.getResponseHeaders().set("X-Token-Remaining", "98");
             ex.getResponseHeaders().set("X-Token-Reset", "1200");
             ex.getResponseHeaders().set("X-Player-Token-Daily-Remaining", "41");
@@ -213,6 +230,23 @@ public class SdkTests {
 
     private static Client analyticsClient(MockApi api) {
         return new Client("PUB", "", api.baseUrl(), null);
+    }
+
+
+    @FunctionalInterface
+    private interface ThrowingCall {
+        void run() throws Exception;
+    }
+
+    private static boolean illegalArgument(ThrowingCall call) {
+        try {
+            call.run();
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
+        } catch (Exception unexpected) {
+            return false;
+        }
     }
 
     // ====================== Payload types ======================
@@ -624,9 +658,10 @@ public class SdkTests {
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             UUID session = UUID.fromString("11111111-1111-4111-8111-111111111111");
+            Instant occurredAt = Instant.now().minusSeconds(3600).truncatedTo(ChronoUnit.SECONDS);
             check(analytics.initialize("PLAYER", true), "analytics initialize");
             check(analytics.isEnabled(), "analytics enabled");
-            eq(TrackResult.QUEUED, analytics.trackSessionStarted(session, Instant.parse("2026-12-19T01:02:03Z")),
+            eq(TrackResult.QUEUED, analytics.trackSessionStarted(session, occurredAt),
                 "analytics queue session_started");
             AnalyticsFlushResult result = analytics.flush();
             eq(FlushStatus.ACCEPTED, result.getStatus(), "analytics flush accepted");
@@ -653,7 +688,7 @@ public class SdkTests {
             check(event.get("event_id").asText().matches(UUID_V4_PATTERN), "analytics event lowercase UUIDv4");
             eq(session.toString(), event.get("session_id").asText(), "analytics session id stable");
             eq("session_started", event.get("name").asText(), "analytics event name");
-            eq("2026-12-19T01:02:03Z", event.get("occurred_at").asText(), "analytics whole-second UTC");
+            eq(occurredAt.toString(), event.get("occurred_at").asText(), "analytics whole-second UTC");
             eq(1, event.get("properties").size(), "analytics properties exact object");
             eq("desktop", event.get("properties").get("platform").asText(), "analytics fixed desktop platform");
             check(!event.has("timestamp"), "analytics client timestamp not serialized");
@@ -890,6 +925,54 @@ public class SdkTests {
         }
     }
 
+
+    private static void testPlayerSaves(MockApi api, Client client) throws Exception {
+        System.out.println("[TEST] conditional player saves");
+
+        String raw = "{\"chapter\":1,\"large\":123456789012345678901234567890}";
+        api.queue("saves.php/0", 201, "{\"success\":true,\"version\":1}", "\"1-abc\"");
+        PlayerSaveResponse created = Saves.create(client, "PT", 0, raw);
+        check(created.isSuccess(), "save create success");
+        eq(1, created.version, "save create version");
+        eq("\"1-abc\"", created.getEtag(), "save create etag captured");
+        check(!created.isVersionConflict(), "save create is not conflict");
+        RecordedRequest create = api.lastRequest("saves.php/0");
+        eq("PUT", create.method, "save create uses PUT");
+        eq(raw, create.body, "save create preserves exact raw JSON");
+        eq("*", create.headers.get("if-none-match"), "save create sends If-None-Match star");
+        eq("PT", create.headers.get("x-game-player-token"), "save create sends player token header");
+        check(create.headers.get("content-type") != null && create.headers.get("content-type").startsWith("application/json"),
+            "save create sends JSON content type");
+
+        api.queue("saves.php/0", 200,
+            "{\"success\":true,\"version\":2,\"payload\":{\"large\":123456789012345678901234567890,\"text\":\"brace }\"}}",
+            "\"2-def\"");
+        PlayerSaveResponse read = Saves.get(client, "PT", 0);
+        check(read.isSuccess(), "save read success");
+        eq(new BigInteger("123456789012345678901234567890"), read.payload.get("large").bigIntegerValue(),
+            "save read preserves large integer");
+        eq("GET", api.lastRequest("saves.php/0").method, "save read uses GET");
+
+        api.queue("saves.php/0", 412,
+            "{\"success\":false,\"error\":\"save_version_conflict\",\"code\":\"save_version_conflict\",\"version\":2}",
+            "\"2-def\"");
+        PlayerSaveResponse conflict = Saves.update(client, "PT", 0, Map.of("chapter", 2), "\"1-abc\"");
+        check(!conflict.isSuccess(), "save conflict unsuccessful");
+        check(conflict.isVersionConflict(), "save conflict typed");
+        eq(2, conflict.version, "save conflict current version");
+        eq("\"2-def\"", conflict.getEtag(), "save conflict current etag");
+        RecordedRequest update = api.lastRequest("saves.php/0");
+        eq("\"1-abc\"", update.headers.get("if-match"), "save update sends exact quoted If-Match");
+        eq("{\"chapter\":2}", update.body, "save update serializes object payload");
+
+        int requests = api.requests("saves.php/0").size();
+        check(illegalArgument(() -> Saves.create(client, "PT", 8, Map.of())), "invalid save slot rejected client-side");
+        check(illegalArgument(() -> Saves.update(client, "PT", 0, Map.of(), "1-abc")), "unquoted save etag rejected client-side");
+        check(illegalArgument(() -> Saves.create(client, "PT", 0, new int[0])), "non-object save payload rejected client-side");
+        check(illegalArgument(() -> Saves.create(client, "PT", 0, "{broken")), "invalid save JSON rejected client-side");
+        eq(requests, api.requests("saves.php/0").size(), "save validation happens before transport");
+    }
+
     // ====================== Main ======================
 
 
@@ -978,6 +1061,7 @@ public class SdkTests {
             testErrorResponse(api, client);
             testErrorConverter();
             testResolveGameDiscoveryV2(api, client);
+            testPlayerSaves(api, client);
             testAnalyticsWireContract();
             testAnalyticsInitializationFailClosed();
             testAnalyticsValidation();

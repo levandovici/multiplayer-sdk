@@ -174,6 +174,13 @@ public class Client {
         return send(method, url, body, objectMapper.getTypeFactory().constructType(responseClass), playerToken, includePrivateToken, extraHeaders);
     }
 
+    /** Class-typed variant accepting an exact JSON request document. */
+    public <T extends ApiResponse> T send(String method, String url, Object body, Class<T> responseClass,
+                                          String playerToken, boolean includePrivateToken,
+                                          Map<String, String> extraHeaders, String rawJson) throws IOException {
+        return send(method, url, body, objectMapper.getTypeFactory().constructType(responseClass), playerToken, includePrivateToken, extraHeaders, rawJson);
+    }
+
     /**
      * Builds a parameterized JavaType (e.g. PlayerDataResponse&lt;MyData&gt;) for typed deserialization.
      *
@@ -217,6 +224,18 @@ public class Client {
     public <T extends ApiResponse> T send(String method, String url, Object body, JavaType responseType,
                                           String playerToken, boolean includePrivateToken,
                                           Map<String, String> extraHeaders) throws IOException {
+        return send(method, url, body, responseType, playerToken, includePrivateToken, extraHeaders, null);
+    }
+
+    /**
+     * Sends an HTTP request with optional endpoint-specific headers and an
+     * optional exact JSON document. rawJson is used by representations that
+     * must not be reserialized, such as player saves.
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends ApiResponse> T send(String method, String url, Object body, JavaType responseType,
+                                          String playerToken, boolean includePrivateToken,
+                                          Map<String, String> extraHeaders, String rawJson) throws IOException {
         try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -244,18 +263,18 @@ public class Client {
             if ("GET".equalsIgnoreCase(method)) {
                 requestBuilder.GET();
             } else if ("POST".equalsIgnoreCase(method)) {
-                requestBuilder.POST(body != null ? 
-                    HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)) :
+                requestBuilder.POST(body != null || rawJson != null ?
+                    HttpRequest.BodyPublishers.ofString(rawJson != null ? rawJson : objectMapper.writeValueAsString(body)) :
                     HttpRequest.BodyPublishers.noBody());
             } else if ("PUT".equalsIgnoreCase(method)) {
-                requestBuilder.PUT(body != null ? 
-                    HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)) :
+                requestBuilder.PUT(body != null || rawJson != null ?
+                    HttpRequest.BodyPublishers.ofString(rawJson != null ? rawJson : objectMapper.writeValueAsString(body)) :
                     HttpRequest.BodyPublishers.noBody());
             } else if ("DELETE".equalsIgnoreCase(method)) {
                 requestBuilder.DELETE();
             }
 
-            if (body != null) {
+            if (body != null || rawJson != null) {
                 requestBuilder.header("Content-Type", "application/json");
             }
 
