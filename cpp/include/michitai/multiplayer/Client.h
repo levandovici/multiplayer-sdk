@@ -122,6 +122,7 @@ public:
         try {
             nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            attachRawJson(result, response.text, 0);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
@@ -188,6 +189,7 @@ public:
         try {
             nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            attachRawJson(result, response.text, 0);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
@@ -219,13 +221,26 @@ public:
     /// @param body Request body to serialize as JSON
     /// @param playerToken Optional player token (sent as X-Game-Player-Token)
     /// @param includePrivateToken Send the admin X-Api-Private-Token header
+    /// @param extraHeaders Optional endpoint-specific headers
     /// @return Deserialized API response of type T
     template<typename T>
     T put(const std::string& url, const nlohmann::json& body,
-          const std::string& playerToken = "", bool includePrivateToken = false) {
-        std::string bodyStr = body.dump();
+          const std::string& playerToken = "", bool includePrivateToken = false,
+          const std::map<std::string, std::string>& extraHeaders = {}) {
+        return putRaw<T>(url, body.dump(), playerToken, includePrivateToken, extraHeaders);
+    }
+
+    /// Send an HTTP PUT request whose exact JSON bytes must be preserved.
+    /// Player saves use this because reserialization can lose large integers.
+    template<typename T>
+    T putRaw(const std::string& url, const std::string& bodyStr,
+             const std::string& playerToken = "", bool includePrivateToken = false,
+             const std::map<std::string, std::string>& extraHeaders = {}) {
         auto headers = authHeaders(playerToken, includePrivateToken);
         headers.emplace("Content-Type", "application/json");
+        for (const auto& kv : extraHeaders) {
+            headers[kv.first] = kv.second;
+        }
         cpr::Response response = cpr::Put(
             cpr::Url{url},
             headers,
@@ -238,7 +253,7 @@ public:
             logger_->log("API Response Status: " + std::to_string(response.status_code));
             logger_->log("API Response: " + response.text);
         }
-        
+
         if (response.status_code == 0) {
             logger_->error("HTTP Request Failed: " + response.error.message);
             T result;
@@ -246,24 +261,25 @@ public:
             result.error = "HTTP Request Failed: " + response.error.message;
             return result;
         }
-        
+
         try {
             nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            attachRawJson(result, response.text, 0);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
             result.etag = etagFromHeaders(response.header);
-            
+
             if (!result.success && !response.text.empty()) {
                 logger_->error("API Error: " + result.error);
             }
-            
+
             return result;
         } catch (const nlohmann::json::exception& ex) {
             logger_->warn(debugLogging_ ? "JSON Deserialization Error. Raw: " + response.text + ". Exception: " + ex.what()
                                     : std::string("JSON Deserialization Error. Exception: ") + ex.what());
-            
+
             T result;
             result.success = false;
             result.error = "Failed to deserialize response";
@@ -308,6 +324,7 @@ public:
         try {
             nlohmann::json jsonResponse = response.text.empty() ? nlohmann::json::object() : nlohmann::json::parse(response.text);
             T result = T::fromJson(jsonResponse);
+            attachRawJson(result, response.text, 0);
             result.httpStatus = response.status_code;
             tokenBudget_.updateFromHeaders(response.header);
             result.tokenBudget = tokenBudget_;
@@ -334,6 +351,14 @@ public:
     }
 
 private:
+    template<typename U>
+    static auto attachRawJson(U& result, const std::string& raw, int) -> decltype(result.setRawJson(raw), void()) {
+        result.setRawJson(raw);
+    }
+
+    template<typename U>
+    static void attachRawJson(U&, const std::string&, long) {}
+
     std::string apiToken_;
     std::string apiPrivateToken_;
     std::string baseUrl_;
