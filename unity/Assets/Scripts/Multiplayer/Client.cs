@@ -145,10 +145,11 @@ namespace Michitai.Multiplayer
         /// <param name="playerToken">Optional player token for player-scoped endpoints (sent as X-Game-Player-Token).</param>
         /// <param name="includePrivateToken">Send the admin X-Api-Private-Token header (admin endpoints only).</param>
         /// <param name="extraHeaders">Endpoint-specific headers. Credentials must use headers, never URL parameters.</param>
+        /// <param name="rawJson">Exact JSON document to send instead of serializing <paramref name="body"/>.</param>
         /// <returns>Deserialized API response of type T.</returns>
         internal async Task<T> Send<T>(HttpMethod method, string url, object body = null,
             CancellationToken ct = default, string playerToken = null, bool includePrivateToken = false,
-            System.Collections.Generic.IReadOnlyDictionary<string, string> extraHeaders = null) where T : ApiResponse, new()
+            System.Collections.Generic.IReadOnlyDictionary<string, string> extraHeaders = null, string rawJson = null) where T : ApiResponse, new()
         {
             var req = new HttpRequestMessage(method, url);
             req.Headers.TryAddWithoutValidation("X-Api-Token", _apiToken);
@@ -173,7 +174,11 @@ namespace Michitai.Multiplayer
                 req.Headers.TryAddWithoutValidation("X-Api-Private-Token", _apiPrivateToken);
             }
 
-            if (body != null)
+            if (rawJson != null)
+            {
+                req.Content = new StringContent(rawJson, Encoding.UTF8, "application/json");
+            }
+            else if (body != null)
             {
                 string jsonBody = SerializeBody(body);
                 req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
