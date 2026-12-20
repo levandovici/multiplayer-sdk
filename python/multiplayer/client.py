@@ -68,6 +68,7 @@ class Client:
         from .rooms.updates.updates import Updates
         from .time.time import Time
         from .liveops.liveops import LiveOps
+        from .saves.saves import Saves
         from .growth.growth import Growth
         from .analytics.analytics import Analytics
 
@@ -83,6 +84,7 @@ class Client:
         self.moderation = Moderation(self)
         self.regions = Regions(self)
         self.liveops = LiveOps(self)
+        self.saves = Saves(self)
         self.growth = Growth(self)
         self.analytics = Analytics(self)
 
@@ -111,6 +113,7 @@ class Client:
         player_token: Optional[str] = None,
         use_private_token: bool = False,
         extra_headers: Optional[Dict[str, str]] = None,
+        raw_json: Optional[str] = None,
     ) -> T:
         """Send an HTTP request and deserialize the JSON response.
 
@@ -121,6 +124,9 @@ class Client:
         :param use_private_token: Send the admin ``X-Api-Private-Token`` header.
         :param extra_headers: Additional endpoint-specific headers. Credentials
             must use headers rather than URL parameters.
+        :param raw_json: Exact JSON document to send instead of serializing
+            ``body``. Used by APIs whose payload must preserve representation,
+            such as player saves.
         """
         payload = to_jsonable(body) if body is not None else None
         headers: Dict[str, str] = {"X-Api-Token": self._api_token}
@@ -135,15 +141,20 @@ class Client:
             headers["X-Api-Private-Token"] = self._api_private_token
         if extra_headers:
             headers.update(extra_headers)
+        if raw_json is not None and not any(k.lower() == "content-type" for k in headers):
+            headers["Content-Type"] = "application/json"
+
+        request_kwargs: Dict[str, Any] = {
+            "headers": headers,
+            "timeout": self._timeout,
+        }
+        if raw_json is not None:
+            request_kwargs["data"] = raw_json
+        else:
+            request_kwargs["json"] = payload
 
         try:
-            res = self._session.request(
-                method.upper(),
-                url,
-                json=payload,
-                headers=headers,
-                timeout=self._timeout,
-            )
+            res = self._session.request(method.upper(), url, **request_kwargs)
             text = res.text
         except requests.RequestException as exc:
             if self._logger:

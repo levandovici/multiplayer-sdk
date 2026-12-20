@@ -65,6 +65,7 @@ if supports_route_capability(resolution, "discovery_v2"):
 | `client.games` | `game_players.php/list`, `game_data.php/game/*` | list all players, get/update global game data |
 | `client.time` | `time.php` | server UTC time, optional offset |
 | `client.analytics` | `capabilities.php`, `events.php/batch` | explicit memory-only gameplay analytics batching |
+| `client.saves` | `saves.php/*` | conditional player cloud saves with explicit version conflicts |
 | `client.liveops` / `client.growth` | `liveops.php/*` | config/events, campaigns, rewards, referrals |
 | `Realtime` | `realtime.php/token` + `realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
@@ -96,6 +97,37 @@ requests can cost tokens even when replayed. `pause()`, `resume()` and
 `shutdown()` control the local queue. There is no disk persistence or
 background worker, so persist the serialized batch yourself if the game needs
 process-crash durability.
+
+## Conditional player saves
+
+`client.saves` exposes the eight per-player cloud-save slots when the game
+home advertises `features.player_saves`. Writes are deliberately split into
+create and update so one device cannot overwrite another silently. Create
+sends `If-None-Match: *`; update requires the complete quoted ETag from the
+read or write that established the revision being replaced.
+
+```python
+# Pass an exact JSON object string when byte representation matters.
+created = client.saves.create(player_token, 0, '{"chapter":1,"large":123456789012345678901234567890}')
+if created.is_version_conflict:
+    print("another device already created slot 0", created.version, created.etag)
+
+read = client.saves.get(player_token, 0)
+if read.success:
+    # Python parses oversized integers exactly; the raw input string is never
+    # reserialized before transmission either.
+    payload = dict(read.payload)
+    payload["chapter"] = 2
+    updated = client.saves.update(player_token, 0, payload, read.etag)
+    if updated.is_version_conflict:
+        # Read again, merge the winning document and retry deliberately.
+        print("save conflict at version", updated.version, "current etag", updated.etag)
+```
+
+An empty slot is HTTP 404 rather than an exception. Admitted reads cost 1
+token and writes cost 3, including empty reads and version conflicts. Treat
+save documents as untrusted player-controlled data; protected progression
+belongs in DVS.
 
 ## LiveOps and growth
 

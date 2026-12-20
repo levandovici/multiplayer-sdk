@@ -46,9 +46,10 @@ from .rooms.realtime import (
     realtime_server_url,
 )
 from .rooms.updates import Updates
+from .saves import PlayerSaveResponse, Saves
 from .time import Time
 
-__version__ = "1.3.0a1"
+__version__ = "1.4.0a1"
 
 __all__ = [
     "Client",
@@ -90,6 +91,8 @@ __all__ = [
     "RoomTargetPlayer",
     "realtime_server_url",
     "Updates",
+    "PlayerSaveResponse",
+    "Saves",
     "Time",
     "Regions",
     "DiscoverResponse",
