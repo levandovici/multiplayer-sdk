@@ -55,11 +55,11 @@ multiplayer-sdk/
 | --- | --- | --- | --- |
 | [Unity](unity/) | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, includes DVS, Steam, Google Play, and realtime support |
 | [.NET](dotnet/) | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
-| [Java](java/) | Java 11+, Maven | Locally built Maven artifact | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
+| [Java](java/) | Java 11+, Maven | Locally built Maven artifact (`1.4.0-alpha.1`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
 | [Python](python/) | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
 | [C++](cpp/) | C++17 compiler, CMake 3.20+ | CMake static library target | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
 
-Core REST APIs and the realtime transport are implemented across the five SDKs. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK.
+Core REST APIs and the realtime transport are implemented across the five SDKs. The repository also contains analytics, cloud saves, LiveOps, growth, and regional routing APIs, with availability varying by language. Check each SDK source and guide for its current coverage. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK.
 
 ## Getting started
 
@@ -136,7 +136,7 @@ Run the full live-API demonstration after replacing its placeholder credentials:
 python python/Game.py
 ```
 
-The Python package has its own focused guide at [python/README.md](python/README.md).
+The Python package has its own focused guide at [python/README.md](python/README.md). It also includes game-home routing through `client.regions`, cloud save slots through `client.saves`, and LiveOps and growth APIs.
 
 ---
 
@@ -326,7 +326,7 @@ public class Example {
 }
 ```
 
-`java/Game.java` is a comprehensive reference implementation. `java/src/test/java/com/michitai/multiplayer/SdkTests.java` contains a mock-server harness that exercises request construction and deserialization without live API credentials.
+`java/Game.java` is a comprehensive reference implementation. `java/src/test/java/com/michitai/multiplayer/SdkTests.java` contains a standalone mock-server harness that exercises request construction and deserialization without live API credentials. Run it with `java -cp "java/target/classes;java/target/test-classes;java/lib/*" com.michitai.multiplayer.SdkTests` on Windows, or replace `;` with `:` on macOS and Linux.
 
 ---
 
@@ -409,14 +409,14 @@ UDP packets carry a sender-assigned sequence number and are treated as latest-wi
 Python example:
 
 ```python
-from multiplayer.rooms.realtime import Realtime, RoomTargetPlayer
+from multiplayer.rooms.realtime import Realtime, RoomTargetPlayer, get_token, realtime_server_url
 
 async def connect_realtime(client, player_token):
-    realtime = Realtime()
-    token = realtime.get_token(client, player_token)
+    token = get_token(client, player_token)
     if not token.success:
         raise RuntimeError(token.error)
 
+    realtime = Realtime(realtime_websocket_url=realtime_server_url(token.realtime_server))
     if await realtime.connect(token.token):
         await realtime.connect_udp()  # optional fast lane
 
@@ -484,7 +484,7 @@ The SDKs support typed nested payloads for player data, room rules, game data, a
 
 The `Regions` API exposes the enabled service-node directory and resolves which node hosts a game. Player accounts, rooms, leaderboards, and related game state live on that home node and do not roam between nodes.
 
-For regional deployments:
+Python supports capability-aware version 2 route resolution. For regional deployments:
 
 1. query discovery from the central API endpoint;
 2. resolve the game's public API key to its home node;
