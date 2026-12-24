@@ -8,7 +8,17 @@ namespace Michitai.Multiplayer
     {
         [Serializable] public sealed class Limits { public int max_events, max_batch_bytes; }
         [Serializable] public sealed class Feature { public int schema; public Limits limits; }
-        [Serializable] public sealed class Features { public Feature analytics_batch; }
+        [Serializable] public sealed class Features { public Feature analytics_batch; public MreFeature mre; }
+        [Serializable] public sealed class MreFeature { public int schema; public int[] protocols; public string[] modes, regions; }
+
+        public bool SupportsPrivateMre(string region)
+        {
+            var m = features?.mre;
+            return success && HttpStatusCode == 200 && schema == 1 && m?.schema == 1
+                && !string.IsNullOrWhiteSpace(region) && m.protocols != null && Array.IndexOf(m.protocols, 1) >= 0
+                && m.modes != null && Array.IndexOf(m.modes, "private") >= 0
+                && m.regions != null && Array.IndexOf(m.regions, region) >= 0;
+        }
 
         public int schema;
         public Features features;
