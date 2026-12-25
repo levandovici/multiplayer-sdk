@@ -9,6 +9,13 @@ public class Multiplayer : ModuleRules
 {
 	public Multiplayer(ReadOnlyTargetRules Target) : base(Target)
 	{
+		// Optional, supplied by the integrating project. Never search PATH.
+		string Bridge = System.IO.Path.Combine(PluginDirectory, "Binaries", "Win64", "michitai_mre.dll");
+		if (Target.Platform == UnrealTargetPlatform.Win64 && System.IO.File.Exists(Bridge))
+		{
+			RuntimeDependencies.Add(Bridge, StagedFileType.NonUFS);
+		}
+		PrivateDependencyModuleNames.Add("Projects");
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.AddRange(new string[]

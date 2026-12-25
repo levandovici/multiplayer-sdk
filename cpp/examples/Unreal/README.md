@@ -63,6 +63,38 @@ prototype**, not a supported SDK release — see the honest scope below.
    `FGuid::NewGuid()` output does not guarantee the server's required
    version/variant bits on every platform.
 
+## Optional private MRE runtime (Win64 preview)
+
+Projects using C++ can add `Multiplayer` to their module dependencies and
+include `MultiplayerMre.h`. Supply a trusted ABI 1 build of the Go
+`mre/cmd/unityplugin` bridge at
+`Plugins/Multiplayer/Binaries/Win64/michitai_mre.dll` before building.
+The module stages that file loose. The SDK archive does not contain a DLL.
+Restart the editor after changing the library because the Go runtime stays
+loaded for the process lifetime.
+
+Only opt in before match creation when the home advertises support for the
+region and `UMultiplayerMre::Available()` succeeds. Keep the existing relay
+for other new matches. Never change transports inside an admitted match.
+
+1. On the game thread get `World->GetSubsystem<UMultiplayerMre>()`. Bind
+   `OnStatus` and `OnMessage` before calling `Connect(Home, Ticket)`.
+   Use a trusted placement and a short-lived ticket. Leave RootPEM empty
+   for system trust or supply the lab CA from local configuration.
+2. A true return starts an attempt. Wait for `connected` before calling
+   `Send(bReliable, Tick, Bytes)`. Limit messages to 1024 bytes. A false
+   send means the message was not queued. Copy callback data to retain it.
+3. `Suspend()` cancels pending work or pauses an admitted match. Use
+   `Resume(FreshTicket)` after admission to retain the reliable cursor and
+   outgoing sequence. Retry initial admission with `Connect`. Treat
+   `state_lost` and `session_lost` as terminal. Call `ResetMatch()` before
+   a new match. World teardown closes the native handle automatically.
+
+For a local Windows check in Git Bash, set `MRE_UNREAL_PLUGIN` to the
+trusted DLL path and run `bash tests/SdkUnreal/run.sh` from the API checkout.
+The editor suite exercises synthetic packets and native cancellation.
+Packaged staging alone does not establish live cross-engine interoperability.
+
 ## Verification
 
 `tests/SdkUnreal/run.sh` in the multiplayer-api repository builds a clean
