@@ -1,6 +1,7 @@
 #include "MultiplayerSubsystem.h"
 
 #include "MultiplayerJson.h"
+#include "Serialization/JsonSerializer.h"
 
 void UMultiplayerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -157,4 +158,35 @@ void UMultiplayerSubsystem::SubmitAnalyticsBatch(const FString& PlayerToken, con
 			}
 			if (OnComplete) OnComplete(MichitaiMultiplayerJson::ParseBatchReceipt(Response.Body, Response.HttpStatus));
 		});
+}
+
+void UMultiplayerSubsystem::GetDvsStatus(const FString& PlayerToken, const FString& MatchId,
+    TFunction<void(const FMultiplayerDvsStatus&)> OnComplete)
+{
+    FGuid Id;
+    if (!OnComplete) return;
+    if (PlayerToken.IsEmpty() || !FGuid::ParseExact(MatchId, EGuidFormats::DigitsWithHyphens, Id) || !Id.IsValid())
+    {
+        OnComplete(FMultiplayerDvsStatus{});
+        return;
+    }
+    const FString Body = FString::Printf(TEXT(R"({"action":"status","match":"%s"})"), *Id.ToString(EGuidFormats::DigitsWithHyphensLower));
+    Send(TEXT("POST"), TEXT("dvs.php"), Body, PlayerToken, [OnComplete](const FMultiplayerResponse& Response)
+    {
+        FMultiplayerDvsStatus Result;
+        Result.HttpStatus = Response.HttpStatus;
+        TSharedPtr<FJsonObject> Json;
+        bool bOK = false;
+        if (!Response.bTransportError && Response.HttpStatus == 200 &&
+            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response.Body), Json) && Json &&
+            Json->HasTypedField<EJson::Boolean>(TEXT("success")) && Json->TryGetBoolField(TEXT("success"), bOK) && bOK &&
+            Json->HasTypedField<EJson::String>(TEXT("status")) && Json->TryGetStringField(TEXT("status"), Result.Status) &&
+            !Result.Status.IsEmpty())
+        {
+            Result.bSuccess = !Json->HasField(TEXT("verification_delayed")) ||
+                (Json->HasTypedField<EJson::Boolean>(TEXT("verification_delayed")) &&
+                 Json->TryGetBoolField(TEXT("verification_delayed"), Result.bVerificationDelayed));
+        }
+        OnComplete(Result);
+    });
 }

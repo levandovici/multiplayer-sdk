@@ -98,3 +98,21 @@ private:
 	TArray<FMultiplayerAnalyticsEvent> Events;
 	FString BatchId;
 };
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMultiplayerDvsPin, const FMultiplayerDvsStatus&, Result);
+
+UCLASS()
+class MULTIPLAYER_API UMultiplayerDvsStatusAction : public UBlueprintAsyncActionBase
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintAssignable)
+    FMultiplayerDvsPin OnComplete;
+
+    UFUNCTION(BlueprintCallable, Category="Multiplayer|DVS", meta=(WorldContext="WorldContextObject", BlueprintInternalUseOnly="true"))
+    static UMultiplayerDvsStatusAction* GetDvsStatus(UObject* WorldContextObject, FString PlayerToken, FString MatchId);
+    virtual void Activate() override;
+private:
+    TWeakObjectPtr<UObject> Context;
+    FString Token, Match;
+};

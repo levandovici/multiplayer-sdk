@@ -77,10 +77,18 @@ bool UMultiplayerMre::Start(const FString& Ticket)
     Writer->WriteObjectEnd();
     if (!Writer->Close()) return false;
     Handle = Bridge().Start(TCHAR_TO_UTF8(*Config));
+    if (Handle) LastStatus = TEXT("connecting");
     return Handle != 0;
 }
 
 void UMultiplayerMre::Suspend()
+{
+    if (!IsInGameThread()) return;
+    CloseHandle();
+    Notify(TEXT("suspended"));
+}
+
+void UMultiplayerMre::CloseHandle()
 {
     if (!IsInGameThread()) return;
     if (Handle) Bridge().Close(Handle);
@@ -91,10 +99,13 @@ void UMultiplayerMre::Suspend()
 void UMultiplayerMre::ResetMatch()
 {
     if (!IsInGameThread()) return;
-    Suspend();
+    CloseHandle();
+    History.Reset();
+    Evicted = -1;
     Placement = {};
     bAdmitted = bLost = false;
     Cursor = Sequence = 0;
+    Notify(TEXT("idle"));
 }
 
 void UMultiplayerMre::Deinitialize()
@@ -108,8 +119,9 @@ void UMultiplayerMre::Deinitialize()
 
 void UMultiplayerMre::Fail(const FString& Reason)
 {
-    Suspend();
+    CloseHandle();
     bLost = Reason == TEXT("state_lost") || Reason == TEXT("session_lost");
+    Notify(Reason);
     OnStatus.Broadcast(Reason);
 }
 
@@ -155,6 +167,7 @@ void UMultiplayerMre::Receive(const FString& Json)
     if (!bConnected && Kind == TEXT("connected"))
     {
         bConnected = bAdmitted = true;
+        Notify(Kind);
         OnStatus.Broadcast(Kind);
         return;
     }
@@ -181,6 +194,16 @@ void UMultiplayerMre::Receive(const FString& Json)
     if (Message.bReliable && Message.Sequence != Cursor + 1) return Fail(TEXT("state_lost"));
     const uint64 Current = Handle;
     if (Message.bReliable) Cursor = Message.Sequence;
+    if (PacketReceived.IsBound())
+    {
+        FMrePacket Packet;
+        Packet.Sender = LexToString(Message.Sender);
+        Packet.Sequence = Message.Sequence;
+        Packet.Frame = Message.Tick;
+        Packet.bReliable = Message.bReliable;
+        Packet.Data = Message.Data;
+        PacketReceived.Broadcast(Packet);
+    }
     OnMessage.Broadcast(Message);
     if (Message.bReliable && Current && Current == Handle && !Bridge().Send(Current, 0, Cursor, 0, nullptr, 0))
         Fail(TEXT("overflow"));

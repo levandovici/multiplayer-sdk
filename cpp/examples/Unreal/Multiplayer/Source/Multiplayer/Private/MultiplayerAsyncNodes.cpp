@@ -152,3 +152,33 @@ void UMultiplayerSubmitBatchAction::Activate()
 		OnComplete.Broadcast(Result);
 	});
 }
+
+UMultiplayerDvsStatusAction* UMultiplayerDvsStatusAction::GetDvsStatus(UObject* WorldContextObject, FString PlayerToken, FString MatchId)
+{
+    auto* Action = NewObject<UMultiplayerDvsStatusAction>();
+    Action->Context = WorldContextObject;
+    Action->Token = MoveTemp(PlayerToken);
+    Action->Match = MoveTemp(MatchId);
+    return Action;
+}
+
+void UMultiplayerDvsStatusAction::Activate()
+{
+    auto* Client = ResolveSubsystem(Context.Get());
+    if (!Client)
+    {
+        OnComplete.Broadcast(FMultiplayerDvsStatus{});
+        SetReadyToDestroy();
+        return;
+    }
+    RegisterWithGameInstance(Context.Get());
+    Client->GetDvsStatus(Token, Match, [Weak = MakeWeakObjectPtr(this)](const FMultiplayerDvsStatus& Result)
+    {
+        if (auto* Node = Weak.Get())
+        {
+            if (Node->Context.IsValid()) Node->OnComplete.Broadcast(Result);
+            Node->SetReadyToDestroy();
+        }
+    });
+    Token.Reset();
+}

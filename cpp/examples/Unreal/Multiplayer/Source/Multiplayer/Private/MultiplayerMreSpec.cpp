@@ -56,12 +56,36 @@ bool FMreRuntimeTest::RunTest(const FString&)
     TestTrue(TEXT("signed arena input"), Frame == TArray<uint8>({2,0,0,0,0,1,0,0,0,3,0,0,0,2,0,4,255,255,255,255}));
     Client->ResetMatch();
 
+    TestFalse(TEXT("no disconnected replay"), Client->ReplayInputs(-1));
+    TestTrue(TEXT("invalid DVS transcript"), Client->ReviewScore({0}) == EMreReview::Invalid);
+    TestTrue(TEXT("Blueprint connect factory"), UMultiplayerMreAction::StaticClass()->FindFunctionByName(
+        GET_FUNCTION_NAME_CHECKED(UMultiplayerMreAction, ConnectMatch))->HasAnyFunctionFlags(FUNC_BlueprintCallable));
+    TestTrue(TEXT("Blueprint resume factory"), UMultiplayerMreAction::StaticClass()->FindFunctionByName(
+        GET_FUNCTION_NAME_CHECKED(UMultiplayerMreAction, ResumeMatch))->HasAnyFunctionFlags(FUNC_BlueprintCallable));
+    Client->Receive(Connected);
+    TestFalse(TEXT("negative frame"), Client->SendFrame(false, -1, {}));
+    TestFalse(TEXT("frame overflow"), Client->SendFrame(false, int64(MAX_uint32)+1, {}));
+    Client->Evicted = 5;
+    TestFalse(TEXT("history gap"), Client->ReplayInputs(4));
+    TestTrue(TEXT("already acknowledged"), Client->ReplayInputs(5));
+    Client->ResetMatch();
+    TestTrue(TEXT("match boundary"), Client->Evicted == -1 && Client->History.IsEmpty());
+
     if (UMultiplayerMre::Available())
     {
         FMultiplayerMrePlacement Home{TEXT("127.0.0.1:1"), TEXT("room"), TEXT("server"), TEXT("invalid"), 1};
-        TestTrue(TEXT("start"), Client->Connect(Home, TEXT("test")));
+        FMreDestination Destination;
+        Destination.Address = Home.Address;
+        Destination.Room = Home.Room;
+        Destination.Server = Home.Server;
+        Destination.Epoch = 1;
+        auto* Attempt = UMultiplayerMreAction::ConnectMatch(Client, Destination, TEXT("test"));
+        Attempt->Activate();
+        TestTrue(TEXT("pending"), Client->Pending == Attempt);
+        UMultiplayerMreAction::ConnectMatch(Client, Destination, TEXT("test"))->Activate();
+        TestTrue(TEXT("busy keeps first action"), Client->Pending == Attempt);
         Client->Suspend();
-        TestTrue(TEXT("cancelled"), !Client->Handle);
+        TestTrue(TEXT("cancelled"), !Client->Handle && !Client->Pending);
         TestTrue(TEXT("retry"), Client->Connect(Home, TEXT("test")));
         Client->Receive(Connected);
         Client->Suspend();
@@ -69,7 +93,7 @@ bool FMreRuntimeTest::RunTest(const FString&)
         UE_LOG(LogTemp, Display, TEXT("MRE ABI 1 loaded"));
     }
     World->DestroyWorld(false);
-    TestTrue(TEXT("teardown"), Client->bShutdown && !Client->Handle);
+    TestTrue(TEXT("teardown"), Client->bShutdown && !Client->Handle && !Client->Pending);
     return true;
 }
 #endif

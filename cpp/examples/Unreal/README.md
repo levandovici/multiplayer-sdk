@@ -109,3 +109,50 @@ golden-vector suite (`tests/Dvs/v1.json`, the same fixture the .NET harness
 verifies against). The harness then builds the game
 target and packages a desktop player with RunUAT. Results and exact
 engine/toolchain versions are recorded in `docs/API-3.0-BASELINE.md`.
+
+## Sprint and Blueprint quickstart
+
+Copy `Sample/Sprint.h` and `Sample/Sprint.cpp` into your project's game module.
+Add `Multiplayer` and `InputCore` to the module dependencies. Build the editor,
+create an empty level, place one Sprint actor, and save as `/Game/Sprint`.
+Select it as Game Default Map for packaging. Use the default local player
+controller and HUD. Press Space three times in Play In Editor, or connect
+your own button to Step. Without a role the second lane mirrors your steps
+locally. The two-player test uses a separate private Win64 setup.
+
+The HUD shows each player's last absolute step, the reliable cursor and
+outgoing sequence. At the finish it records +4 and +5 with sample.score v1,
+initial score 7, seed 42, five ticks and checkpoint interval 2. Review Score
+recomputes checkpoints and the result. A changed result must fail. Local
+comparison never awards XP.
+
+### Connect a Blueprint
+
+1. Get the Multiplayer Mre world subsystem. Bind Packet Received and Status
+   Changed before calling Connect Match. Make an Mre Destination from the
+   home placement, then pass the short-lived ticket separately. Never store
+   credentials on the actor or in a map. Keep the existing relay path when
+   Available is false. A second pending attempt fails without cancelling the first.
+2. Use the Connected pin to enable Send Frame. Use Failed for rejection or
+   cancellation. Read Diagnostics for the cursor, latest attempted sequence,
+   state and resume eligibility. Packet sender IDs are decimal strings so
+   every uint64 survives Blueprint conversion.
+3. Use reliable frames for the finish and sequenced frames for movement.
+   Send Frame keeps the last 128 successfully queued inputs across Suspend.
+   The lower-level C++ Send bypasses this history. After Resume Match succeeds
+   with a fresh ticket, call Replay Inputs with the last application-confirmed
+   frame (-1 for none). Use increasing frame numbers within one match.
+   Replays preserve frame and payload and use a new transport sequence.
+   Deduplicate by player and frame. False means disconnected, an invalid
+   boundary, missing history or a send failure that may follow partial delivery.
+   Recover from an authoritative snapshot in that case. Reset Match clears history.
+4. For the coordinator, configure the game instance Multiplayer subsystem
+   with the trusted HTTPS home and game credential. Call Get Dvs Status with
+   a roster player's token and the match UUID. This is a single read.
+   Check Success before Status and Verification Delayed. Poll pending states
+   at three-second intervals and stop on terminal outcomes. VERIFIED can
+   describe dry-run verification. Only COMMITTED confirms settlement.
+
+The API checkout's `tests/SdkUnreal/MRE.md` describes the generated map,
+automated PIE check and two-process loopback drill. The drill's placement,
+player IDs, signal directory and frame-two replay boundary are fixtures.

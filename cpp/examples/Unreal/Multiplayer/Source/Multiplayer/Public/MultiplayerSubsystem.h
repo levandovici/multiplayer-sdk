@@ -53,6 +53,8 @@ public:
 	/** POST /api/game_players.php/heartbeat — keep the player marked online. */
 	void Heartbeat(const FString& PlayerToken, TFunction<void(const FMultiplayerSimpleResult&)> OnComplete);
 
+	void GetDvsStatus(const FString& PlayerToken, const FString& MatchId, TFunction<void(const FMultiplayerDvsStatus&)> OnComplete);
+
 	/** GET /api/time.php — server UTC time. */
 	void GetServerTime(TFunction<void(const FMultiplayerTimeResult&)> OnComplete);
 

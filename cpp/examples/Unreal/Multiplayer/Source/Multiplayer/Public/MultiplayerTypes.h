@@ -176,3 +176,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Multiplayer")
 	static FMultiplayerAnalyticsEvent MakeAnalyticsEvent(EMultiplayerEventName Name, const FString& SessionId);
 };
+USTRUCT(BlueprintType)
+struct MULTIPLAYER_API FMultiplayerDvsStatus
+{
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly, Category="Multiplayer|DVS")
+    bool bSuccess = false;
+    UPROPERTY(BlueprintReadOnly, Category="Multiplayer|DVS")
+    int32 HttpStatus = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Multiplayer|DVS")
+    FString Status;
+    UPROPERTY(BlueprintReadOnly, Category="Multiplayer|DVS")
+    bool bVerificationDelayed = false;
+};
