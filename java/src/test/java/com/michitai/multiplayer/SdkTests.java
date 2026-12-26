@@ -1045,6 +1045,17 @@ public class SdkTests {
         Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
 
         try {
+            api.when("dvs.php", "{\"success\":true,\"xp\":42}");
+            check(client.dvs(Map.of("action", "lookup_manifest")).rawJson.contains("\"xp\":42"), "DVS reply");
+            check(!api.lastRequest("dvs.php").headers.containsKey("x-game-player-token"), "game-only manifest lookup");
+            client.dvs(Map.of("action", "progress"), "PLAYER");
+            check("PLAYER".equals(api.lastRequest("dvs.php").headers.get("x-game-player-token")), "DVS player");
+            client.getRoomStateCheckpoint("PLAYER");
+            check("GET".equals(api.lastRequest("game_room.php/state/checkpoint").method), "checkpoint GET");
+            client.issueMreConnectTicket("PLAYER", Map.of("room", "r"));
+            check("POST".equals(api.lastRequest("net.php/ticket").method), "MRE ticket POST");
+            client.manageDvsManifest(Map.of());
+            check("PRIV".equals(api.lastRequest("dvs_manifest.php").headers.get("x-api-private-token")), "manifest owner");
             testUrlConstruction();
             testEnumWireValues();
             testRegisterPlayer(api, client);

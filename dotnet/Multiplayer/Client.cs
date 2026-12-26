@@ -15,6 +15,78 @@ namespace Michitai.Multiplayer
     /// </summary>
     public class Client
     {
+        /// <summary>Full wire document with status and budget from the normal transport.</summary>
+        public sealed class JsonResponse : ApiResponse
+        {
+            [JsonIgnore]
+            public string RawJson { get; internal set; } = string.Empty;
+        }
+
+        // Game home. Omit the player token only for lookup_manifest.
+        public Task<JsonResponse> DvsAsync(string json, string? playerToken = null, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("dvs.php"), ct: ct, playerToken: playerToken, rawJson: json);
+
+        public Task<JsonResponse> GetRoomStateCheckpointAsync(string playerToken, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Get, Url("game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken);
+
+        public Task<JsonResponse> SaveRoomStateCheckpointAsync(string playerToken, string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken, rawJson: json);
+
+        public Task<JsonResponse> CreateMreRoomAsync(string playerToken, string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/create"), ct: ct, playerToken: playerToken, rawJson: json);
+
+        public Task<JsonResponse> JoinMreRoomAsync(string playerToken, string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/join"), ct: ct, playerToken: playerToken, rawJson: json);
+
+        public Task<JsonResponse> IssueMreConnectTicketAsync(string playerToken, string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/ticket"), ct: ct, playerToken: playerToken, rawJson: json);
+
+        // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
+        public Task<JsonResponse> ManageDvsManifestAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("dvs_manifest.php"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> CreateGrowthProgramAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("growth.php/programs"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> ListGrowthProgramsAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("growth.php/programs/list"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> CreateLiveOpsCampaignAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> ListLiveOpsCampaignsAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/list"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> CompareLiveOpsCampaignOutcomesAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/outcomes"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> TransitionLiveOpsCampaignAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/transition"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> UpdateLiveOpsCampaignAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/update"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> CreateLiveOpsDraftAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/draft"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> PreviewLiveOpsConfigAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/preview"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> PublishLiveOpsConfigAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/publish"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> ListLiveOpsRevisionsAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/revisions"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> RollbackLiveOpsConfigAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/rollback"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> CreateLiveOpsRewardAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/rewards"), ct: ct, includePrivateToken: true, rawJson: json);
+
+        public Task<JsonResponse> ListLiveOpsRewardsAsync(string json, CancellationToken ct = default)
+            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/rewards/list"), ct: ct, includePrivateToken: true, rawJson: json);
+
         private readonly string _apiToken;
         private readonly string _apiPrivateToken;
         private readonly string _baseUrl;
@@ -144,6 +216,7 @@ namespace Michitai.Multiplayer
             try
             {
                 var response = string.IsNullOrEmpty(responseText) ? new T() : (JsonSerializer.Deserialize<T>(responseText, JsonOptions) ?? new T());
+                if (response is JsonResponse document) document.RawJson = responseText;
                 response.HttpStatusCode = (int)res.StatusCode;
                 if (res.Headers.TryGetValues("ETag", out var etagValues))
                 {

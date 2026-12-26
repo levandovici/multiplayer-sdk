@@ -49,7 +49,7 @@ from .rooms.updates import Updates
 from .saves import PlayerSaveResponse, Saves
 from .time import Time
 
-__version__ = "1.4.0a1"
+__version__ = "1.5.0a1"
 
 __all__ = [
     "Client",

@@ -34,6 +34,102 @@ public:
 /// Main HTTP client for communicating with the Michitai Multiplayer API
 class Client {
 public:
+    struct JsonResponse : ApiResponse {
+        std::string rawJson;
+        void setRawJson(const std::string& text) { rawJson = text; }
+        static JsonResponse fromJson(const nlohmann::json& json) {
+            JsonResponse result;
+            static_cast<ApiResponse&>(result) = ApiResponse::fromJson(json);
+            return result;
+        }
+    };
+
+    // Game home. Omit the player token only for lookup_manifest.
+    JsonResponse dvs(const nlohmann::json& body, const std::string& playerToken = "") {
+        return post<JsonResponse>(url("dvs.php"), body, playerToken);
+    }
+
+    JsonResponse getRoomStateCheckpoint(const std::string& playerToken) {
+        return get<JsonResponse>(url("game_room.php/state/checkpoint"), playerToken);
+    }
+
+    JsonResponse saveRoomStateCheckpoint(const std::string& playerToken, const nlohmann::json& body) {
+        return post<JsonResponse>(url("game_room.php/state/checkpoint"), body, playerToken);
+    }
+
+    JsonResponse createMreRoom(const std::string& playerToken, const nlohmann::json& body) {
+        return post<JsonResponse>(url("net.php/create"), body, playerToken);
+    }
+
+    JsonResponse joinMreRoom(const std::string& playerToken, const nlohmann::json& body) {
+        return post<JsonResponse>(url("net.php/join"), body, playerToken);
+    }
+
+    JsonResponse issueMreConnectTicket(const std::string& playerToken, const nlohmann::json& body) {
+        return post<JsonResponse>(url("net.php/ticket"), body, playerToken);
+    }
+
+    // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
+    JsonResponse manageDvsManifest(const nlohmann::json& body) {
+        return post<JsonResponse>(url("dvs_manifest.php"), body, "", true);
+    }
+
+    JsonResponse createGrowthProgram(const nlohmann::json& body) {
+        return post<JsonResponse>(url("growth.php/programs"), body, "", true);
+    }
+
+    JsonResponse listGrowthPrograms(const nlohmann::json& body) {
+        return post<JsonResponse>(url("growth.php/programs/list"), body, "", true);
+    }
+
+    JsonResponse createLiveOpsCampaign(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/campaigns"), body, "", true);
+    }
+
+    JsonResponse listLiveOpsCampaigns(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/campaigns/list"), body, "", true);
+    }
+
+    JsonResponse compareLiveOpsCampaignOutcomes(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/campaigns/outcomes"), body, "", true);
+    }
+
+    JsonResponse transitionLiveOpsCampaign(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/campaigns/transition"), body, "", true);
+    }
+
+    JsonResponse updateLiveOpsCampaign(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/campaigns/update"), body, "", true);
+    }
+
+    JsonResponse createLiveOpsDraft(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/config/draft"), body, "", true);
+    }
+
+    JsonResponse previewLiveOpsConfig(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/config/preview"), body, "", true);
+    }
+
+    JsonResponse publishLiveOpsConfig(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/config/publish"), body, "", true);
+    }
+
+    JsonResponse listLiveOpsRevisions(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/config/revisions"), body, "", true);
+    }
+
+    JsonResponse rollbackLiveOpsConfig(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/config/rollback"), body, "", true);
+    }
+
+    JsonResponse createLiveOpsReward(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/rewards"), body, "", true);
+    }
+
+    JsonResponse listLiveOpsRewards(const nlohmann::json& body) {
+        return post<JsonResponse>(url("liveops.php/rewards/list"), body, "", true);
+    }
+
     /// Initialize a new client
     /// @param apiToken Public API token for game identification
     /// @param apiPrivateToken Private API token for admin operations (may be

@@ -17,6 +17,12 @@ T = TypeVar("T", bound=ApiResponse)
 DEFAULT_BASE_URL = "https://api.michitai.com/api"
 
 
+class JsonResponse(ApiResponse):
+    """The complete response object is available as data, including error details."""
+
+    data: Optional[Dict[str, Any]] = None
+
+
 class Client:
     """HTTP client for communicating with the Michitai Multiplayer API.
 
@@ -103,6 +109,36 @@ class Client:
             return f"{self._base_url}{endpoint}?{normalized}"
         return f"{self._base_url}{endpoint}"
 
+    # Game home. Omit the player token only for lookup_manifest.
+    def dvs(self, body: Dict[str, Any], player_token: Optional[str] = None) -> JsonResponse:
+        return self.send("POST", self.url("dvs.php"), body, JsonResponse,
+                         player_token=player_token)
+
+    def get_room_state_checkpoint(self, player_token: str) -> JsonResponse:
+        return self.send("GET", self.url("game_room.php/state/checkpoint"), None, JsonResponse,
+                         player_token=player_token)
+
+    def save_room_state_checkpoint(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
+        return self.send("POST", self.url("game_room.php/state/checkpoint"), body, JsonResponse,
+                         player_token=player_token)
+
+    def create_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
+        return self.send("POST", self.url("net.php/create"), body, JsonResponse,
+                         player_token=player_token)
+
+    def join_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
+        return self.send("POST", self.url("net.php/join"), body, JsonResponse,
+                         player_token=player_token)
+
+    def issue_mre_connect_ticket(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
+        return self.send("POST", self.url("net.php/ticket"), body, JsonResponse,
+                         player_token=player_token)
+
+    # Central only. Never ship the private token in a game.
+    def manage_dvs_manifest(self, body: Dict[str, Any]) -> JsonResponse:
+        return self.send("POST", self.url("dvs_manifest.php"), body, JsonResponse,
+                         use_private_token=True)
+
     def send(
         self,
         method: str,
@@ -180,6 +216,8 @@ class Client:
 
         self.token_budget.update_from_headers(getattr(res, "headers", {}) or {})
         response = from_dict(response_cls, data)
+        if isinstance(response, JsonResponse):
+            response.data = data
         response.token_budget = TokenBudget(**self.token_budget.snapshot())
         if hasattr(response, "http_status"):
             response.http_status = int(getattr(res, "status_code", 0) or 0)
