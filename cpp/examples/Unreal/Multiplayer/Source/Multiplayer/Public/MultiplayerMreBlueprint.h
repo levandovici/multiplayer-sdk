@@ -20,6 +20,8 @@ struct MULTIPLAYER_API FMreDestination
     FString RootPEM;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="MRE")
     int64 Epoch = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="MRE")
+    bool bTcpTls = false;
 };
 
 USTRUCT(BlueprintType)

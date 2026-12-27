@@ -41,6 +41,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Multiplayer")
 	bool IsConfigured() const;
 
+	// Empty RoomId creates. Retry only with the same operation, profile and room.
+	void EnterMre(const FString& Player, const FString& Region, const FString& Operation,
+		const FString& RoomId, bool bTcpTls, FMultiplayerResponseCallback Complete);
+	void TicketMre(const FString& Player, const FString& RoomId, uint32 Epoch, FMultiplayerResponseCallback Complete);
+
 	/** Replaces the transport (test seams). Not exposed to Blueprint. */
 	void SetTransportForTesting(TSharedPtr<IMultiplayerTransport> InTransport);
 

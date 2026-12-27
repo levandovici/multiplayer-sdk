@@ -8,6 +8,7 @@ using UnityEngine;
 namespace Michitai.Multiplayer.Rooms.Realtime
 {
     public enum RoomSendMode { Reliable = 1, Sequenced = 2 }
+    public enum MreProfile { Quic, TcpTls }
     public enum TransportError { Unsupported, Rejected, Connection, StateLost, Overflow, Protocol }
     public sealed class TransportException : Exception
     {
@@ -33,6 +34,7 @@ namespace Michitai.Multiplayer.Rooms.Realtime
     {
         private const string Library = "michitai_mre";
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] private static extern int MreVersion();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] private static extern int MreTCPVersion();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] private static extern ulong MreStart([MarshalAs(UnmanagedType.LPUTF8Str)] string config);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] private static extern int MrePoll(ulong handle, [Out] byte[] buffer, int capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] private static extern int MreSend(ulong handle, int mode, uint seq, uint tick, byte[] data, int length);
@@ -40,7 +42,7 @@ namespace Michitai.Multiplayer.Rooms.Realtime
 
         [Serializable] private sealed class Config
         {
-            public string Address, Room, Server, RootPEM, Ticket;
+            public string Address, Room, Server, RootPEM, Ticket, Profile;
             public uint Epoch, Cursor;
         }
         [Serializable] private sealed class Packet
@@ -63,6 +65,15 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             }
         }
 
+        public static bool TcpAvailable
+        {
+            get
+            {
+                try { return Available && MreTCPVersion() == 1; }
+                catch (EntryPointNotFoundException) { return false; }
+            }
+        }
+
         // Decide before creation only. Never switch an admitted room to the relay.
         public static bool UseForNewMatch(bool optIn, GameCapabilities home, string region)
             => optIn && home != null && home.SupportsPrivateMre(region) && Available;
@@ -75,6 +86,11 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         private ulong handle;
         private bool disposed, admitted, lost;
         private uint sequence;
+        private byte[] unresolved;
+        private uint unresolvedTick;
+        public bool CommandPending => unresolved != null;
+        internal bool Admitted => admitted;
+        public MreProfile Profile { get; }
         private long sent, received;
         private double rttMs;
         public (long sent, long received, uint cursor, double rttMs) Stats => (sent, received, config.Cursor, rttMs);
@@ -83,10 +99,16 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         public event Action<ulong, RoomSendMode, uint, uint, byte[]> PlayerMessage;
 
         public MreTransport(string address, string room, string server, uint epoch, string trustedRootPem = null)
+            : this(address, room, server, epoch, MreProfile.Quic, trustedRootPem) { }
+
+        public MreTransport(string address, string room, string server, uint epoch, MreProfile profile, string trustedRootPem = null)
         {
+            if (profile != MreProfile.Quic && profile != MreProfile.TcpTls) throw new ArgumentOutOfRangeException(nameof(profile));
+            Profile = profile;
             if (string.IsNullOrWhiteSpace(address) || string.IsNullOrWhiteSpace(room)
                 || string.IsNullOrWhiteSpace(server) || epoch == 0) throw new ArgumentException("Invalid placement");
             config = new Config { Address = address, Room = room, Server = server, Epoch = epoch, RootPEM = trustedRootPem };
+            config.Profile = profile == MreProfile.TcpTls ? "tcp_tls" : "quic";
             Application.quitting += Dispose;
 #if UNITY_EDITOR
             UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Dispose;
@@ -110,7 +132,8 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             if (handle != 0 || resume != admitted || lost) throw new InvalidOperationException("Invalid room state");
             if (string.IsNullOrWhiteSpace(ticket)) throw new ArgumentException(nameof(ticket));
             if (cancellation.IsCancellationRequested) return Task.FromCanceled(cancellation);
-            if (!Available) return Task.FromException(new TransportException(TransportError.Unsupported));
+            if (!Available || (Profile == MreProfile.TcpTls && !TcpAvailable))
+                return Task.FromException(new TransportException(TransportError.Unsupported));
             config.Ticket = ticket;
             try { handle = MreStart(JsonUtility.ToJson(config)); }
             finally { config.Ticket = null; }
@@ -125,7 +148,14 @@ namespace Michitai.Multiplayer.Rooms.Realtime
             Check();
             if (mode != RoomSendMode.Reliable && mode != RoomSendMode.Sequenced) throw new ArgumentOutOfRangeException(nameof(mode));
             if (payload == null || payload.Length > 1024) throw new ArgumentException(nameof(payload));
-            if (handle == 0 || pending != null || MreSend(handle, (int)mode, ++sequence, tick, payload, payload.Length) == 0) return false;
+            if (Profile == MreProfile.TcpTls && (mode != RoomSendMode.Reliable || CommandPending)) return false;
+            if (handle == 0 || pending != null || MreSend(handle, (int)mode, sequence + 1, tick, payload, payload.Length) == 0) return false;
+            sequence++;
+            if (Profile == MreProfile.TcpTls)
+            {
+                unresolved = (byte[])payload.Clone();
+                unresolvedTick = tick;
+            }
             sent++;
             return true;
         }
@@ -145,11 +175,17 @@ namespace Michitai.Multiplayer.Rooms.Realtime
                 switch (p.Kind)
                 {
                     case "connected":
+                        if (CommandPending && MreSend(handle, 1, sequence, unresolvedTick, unresolved, unresolved.Length) == 0)
+                        { Stop(TransportError.Overflow); return; }
                         admitted = true;
                         var completion = pending;
                         pending = null;
                         completion.SetResult(true);
                         RoomConnected?.Invoke(true);
+                        break;
+                    case "command_ack":
+                        if (!CommandPending || p.Sequence != sequence) { Stop(TransportError.Protocol); return; }
+                        unresolved = null;
                         break;
                     case "input":
                     case "reliable":

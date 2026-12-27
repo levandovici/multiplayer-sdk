@@ -77,6 +77,28 @@ Only opt in before match creation when the home advertises support for the
 region and `UMultiplayerMre::Available()` succeeds. Keep the existing relay
 for other new matches. Never change transports inside an admitted match.
 
+### Native TCP/TLS preview
+
+Use a bridge exposing `MreTCPVersion() == 1`. Call `SelectTcp` on the
+game thread with the allowed paths, every party member's paths, whether
+datagrams are required and the TCP preference. An unset result means
+no common profile. True selects TCP and false selects QUIC.
+
+Configure `UMultiplayerSubsystem` with the discovered game home. Call
+`EnterMre(Player, Region, Operation, RoomId, bTcpTls, Callback)` with
+an empty room ID to create or the host's ID to join. Keep the operation
+and request identical on uncertain retries. Check the HTTP status and
+success before reading the room ID and epoch. Use `TicketMre` and pass
+its successful response body to `ConnectGrant` on the world subsystem.
+Supply the matching room, epoch and profile. Suspend before repeating
+ticket issuance and `ConnectGrant` for the same worker. Never log tickets.
+
+TCP supports reliable commands only. Wait for `CommandPending()` to
+clear before the next send. The subsystem retains one operation across
+suspend and retries its original sequence and bytes. An acknowledgement
+does not commit a durable game effect. End the match on state loss.
+Only the disposable home currently admits new TCP rooms.
+
 1. On the game thread get `World->GetSubsystem<UMultiplayerMre>()`. Bind
    `OnStatus` and `OnMessage` before calling `Connect(Home, Ticket)`.
    Use a trusted placement and a short-lived ticket. Leave RootPEM empty

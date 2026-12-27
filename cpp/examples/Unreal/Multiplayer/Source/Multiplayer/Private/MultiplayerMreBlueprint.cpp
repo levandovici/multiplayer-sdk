@@ -26,7 +26,7 @@ void UMultiplayerMreAction::Activate()
     FString Ticket = MoveTemp(Secret);
     if (Client && !Client->Pending && (bResume ? Client->Resume(Ticket) :
         (Home.Epoch > 0 && Home.Epoch <= MAX_uint32 && Client->Connect(
-            {Home.Address, Home.Room, Home.Server, Home.RootPEM, uint32(Home.Epoch)}, Ticket))))
+            {Home.Address, Home.Room, Home.Server, Home.RootPEM, uint32(Home.Epoch), Home.bTcpTls}, Ticket))))
     {
         Client->Pending = this;
         return;

@@ -9,6 +9,7 @@ struct FMultiplayerMrePlacement
 {
     FString Address, Room, Server, RootPEM;
     uint32 Epoch = 0;
+    bool bTcpTls = false;
 };
 
 struct FMultiplayerMreMessage
@@ -17,6 +18,12 @@ struct FMultiplayerMreMessage
     uint32 Sequence = 0, Tick = 0;
     bool bReliable = false;
     TArray<uint8> Data;
+};
+
+struct FMultiplayerMrePaths
+{
+    bool bQuicDatagram = false;
+    bool bTcpTls = false;
 };
 
 // One optional private match per world. All calls and delegates run on the game thread.
@@ -47,6 +54,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Multiplayer|MRE")
     static bool Available();
+    static bool TcpAvailable();
+    static TOptional<bool> SelectTcp(FMultiplayerMrePaths Allowed, TConstArrayView<FMultiplayerMrePaths> Party,
+        bool bNeedsDatagrams, bool bPreferTcp);
+    // Accept only a successful ticket document from the configured home.
+    bool ConnectGrant(const FString& Json, const FString& Room, uint32 Epoch, bool bTcpTls, const FString& RootPEM = {});
+    bool CommandPending() const { return bCommandPending; }
     bool Connect(const FMultiplayerMrePlacement& Home, const FString& Ticket);
     bool Resume(const FString& FreshTicket);
     UFUNCTION(BlueprintCallable, Category="Multiplayer|MRE")
@@ -73,6 +86,8 @@ private:
     void Fail(const FString& Reason);
     void Receive(const FString& Json);
     FMultiplayerMrePlacement Placement;
+    bool bCommandPending = false;
+    FInput Unconfirmed{};
     uint64 Handle = 0;
     uint32 Cursor = 0, Sequence = 0;
     bool bConnected = false, bAdmitted = false, bLost = false, bShutdown = false;

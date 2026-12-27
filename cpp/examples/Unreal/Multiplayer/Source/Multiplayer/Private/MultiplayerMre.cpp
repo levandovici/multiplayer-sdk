@@ -10,6 +10,7 @@ namespace
 struct FMreBridge
 {
     int32 (*Version)() = nullptr;
+    int32 (*TCPVersion)() = nullptr;
     uint64 (*Start)(const char*) = nullptr;
     int32 (*Poll)(uint64, char*, int32) = nullptr;
     int32 (*Send)(uint64, int32, uint32, uint32, const uint8*, int32) = nullptr;
@@ -27,6 +28,7 @@ struct FMreBridge
         void* Dll = FPlatformProcess::GetDllHandle(*Path);
         if (!Dll) return;
         Version = reinterpret_cast<decltype(Version)>(FPlatformProcess::GetDllExport(Dll, TEXT("MreVersion")));
+        TCPVersion = reinterpret_cast<decltype(TCPVersion)>(FPlatformProcess::GetDllExport(Dll, TEXT("MreTCPVersion")));
         Start = reinterpret_cast<decltype(Start)>(FPlatformProcess::GetDllExport(Dll, TEXT("MreStart")));
         Poll = reinterpret_cast<decltype(Poll)>(FPlatformProcess::GetDllExport(Dll, TEXT("MrePoll")));
         Send = reinterpret_cast<decltype(Send)>(FPlatformProcess::GetDllExport(Dll, TEXT("MreSend")));
@@ -48,8 +50,14 @@ bool UMultiplayerMre::Available()
     return IsInGameThread() && Bridge().bReady;
 }
 
+bool UMultiplayerMre::TcpAvailable()
+{
+    return Available() && Bridge().TCPVersion && Bridge().TCPVersion() == 1;
+}
+
 bool UMultiplayerMre::Connect(const FMultiplayerMrePlacement& Home, const FString& Ticket)
 {
+    if (Home.bTcpTls && !TcpAvailable()) return false;
     if (!Available() || bShutdown || Handle || bAdmitted || bLost || !Home.Epoch ||
         Home.Address.IsEmpty() || Home.Room.IsEmpty() || Home.Server.IsEmpty()) return false;
     Placement = Home;
@@ -68,6 +76,7 @@ bool UMultiplayerMre::Start(const FString& Ticket)
     auto Writer = TJsonWriterFactory<>::Create(&Config);
     Writer->WriteObjectStart();
     Writer->WriteValue(TEXT("Address"), Placement.Address);
+    Writer->WriteValue(TEXT("Profile"), FString(Placement.bTcpTls ? TEXT("tcp_tls") : TEXT("quic")));
     Writer->WriteValue(TEXT("Room"), Placement.Room);
     Writer->WriteValue(TEXT("Server"), Placement.Server);
     Writer->WriteValue(TEXT("Epoch"), Placement.Epoch);
@@ -101,6 +110,8 @@ void UMultiplayerMre::ResetMatch()
     if (!IsInGameThread()) return;
     CloseHandle();
     History.Reset();
+    Unconfirmed = {};
+    bCommandPending = false;
     Evicted = -1;
     Placement = {};
     bAdmitted = bLost = false;
@@ -128,7 +139,17 @@ void UMultiplayerMre::Fail(const FString& Reason)
 bool UMultiplayerMre::Send(bool bReliable, uint32 Frame, TConstArrayView<uint8> Data)
 {
     if (!IsInGameThread() || !bConnected || Data.Num() > 1024) return false;
-    return Bridge().Send(Handle, bReliable ? 1 : 2, ++Sequence, Frame, Data.GetData(), Data.Num()) != 0;
+    if (Placement.bTcpTls && (!bReliable || bCommandPending)) return false;
+    if (!Bridge().Send(Handle, bReliable ? 1 : 2, Sequence + 1, Frame, Data.GetData(), Data.Num())) return false;
+    ++Sequence;
+    if (Placement.bTcpTls)
+    {
+        Unconfirmed.Frame = Frame;
+        Unconfirmed.Data.Reset();
+        Unconfirmed.Data.Append(Data.GetData(), Data.Num());
+        bCommandPending = true;
+    }
+    return true;
 }
 
 TStatId UMultiplayerMre::GetStatId() const
@@ -166,9 +187,20 @@ void UMultiplayerMre::Receive(const FString& Json)
     }
     if (!bConnected && Kind == TEXT("connected"))
     {
+        if (bCommandPending && !Bridge().Send(Handle, 1, Sequence, Unconfirmed.Frame,
+            Unconfirmed.Data.GetData(), Unconfirmed.Data.Num())) return Fail(TEXT("overflow"));
         bConnected = bAdmitted = true;
         Notify(Kind);
         OnStatus.Broadcast(Kind);
+        return;
+    }
+    if (Kind == TEXT("command_ack"))
+    {
+        uint32 Id = 0;
+        if (!bConnected || !bCommandPending || !Event->TryGetNumberField(TEXT("Sequence"), Id) || Id != Sequence)
+            return Fail(TEXT("protocol"));
+        bCommandPending = false;
+        Unconfirmed = {};
         return;
     }
     FMultiplayerMreMessage Message;
