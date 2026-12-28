@@ -52,8 +52,23 @@ GameCapabilities GameCapabilities::fromJson(const nlohmann::json& j) {
                 response.maxBatchBytes = limits.value("max_batch_bytes", 0);
             }
         }
+        if (features.contains("logic") && features["logic"].is_object()) {
+            const auto& logic = features["logic"];
+            response.logicPresent = true;
+            response.logicSchema = logic.value("schema", 0);
+            response.logicAvailable = logic.value("available", false);
+            response.logicContract = logic.value("contract", 0);
+            if (logic.contains("access_mode") && logic["access_mode"].is_string()) {
+                response.logicAccessMode = logic["access_mode"].get<std::string>();
+            }
+        }
     }
     return response;
+}
+
+bool GameCapabilities::logicEnabled() const {
+    return success && httpStatus == 200 && schema == 1 && logicPresent && logicSchema == 1
+        && logicAvailable && logicContract > 0;
 }
 
 bool GameCapabilities::analyticsEnabled() const {

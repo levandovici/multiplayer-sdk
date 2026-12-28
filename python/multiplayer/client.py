@@ -77,6 +77,7 @@ class Client:
         from .saves.saves import Saves
         from .growth.growth import Growth
         from .analytics.analytics import Analytics
+        from .logic.logic import Logic
 
         self.players = Players(self)
         self.rooms = Rooms(self)
@@ -93,6 +94,7 @@ class Client:
         self.saves = Saves(self)
         self.growth = Growth(self)
         self.analytics = Analytics(self)
+        self.logic = Logic(self)
 
     @property
     def api_token(self) -> str:
@@ -113,6 +115,10 @@ class Client:
     def dvs(self, body: Dict[str, Any], player_token: Optional[str] = None) -> JsonResponse:
         return self.send("POST", self.url("dvs.php"), body, JsonResponse,
                          player_token=player_token)
+
+    def capabilities(self) -> JsonResponse:
+        """Probe optional features advertised by the authenticated game home. Older homes may return 404."""
+        return self.send("GET", self.url("capabilities.php"), None, JsonResponse)
 
     def get_room_state_checkpoint(self, player_token: str) -> JsonResponse:
         return self.send("GET", self.url("game_room.php/state/checkpoint"), None, JsonResponse,

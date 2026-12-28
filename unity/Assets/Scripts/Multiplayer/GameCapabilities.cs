@@ -8,7 +8,9 @@ namespace Michitai.Multiplayer
     {
         [Serializable] public sealed class Limits { public int max_events, max_batch_bytes; }
         [Serializable] public sealed class Feature { public int schema; public Limits limits; }
-        [Serializable] public sealed class Features { public Feature analytics_batch; public MreFeature mre; }
+        [Serializable] public sealed class LogicLimits { public int max_request_bytes, reply_window_seconds; }
+        [Serializable] public sealed class LogicFeature { public int schema, contract; public bool available; public string version, access_mode, status; public string[] endpoints; public LogicLimits limits; }
+        [Serializable] public sealed class Features { public Feature analytics_batch; public MreFeature mre; public LogicFeature logic; }
         [Serializable] public sealed class MreFeature { public int schema; public int[] protocols; public string[] modes, regions; }
 
         public bool SupportsPrivateMre(string region)
@@ -28,5 +30,11 @@ namespace Michitai.Multiplayer
             && features.analytics_batch.limits.max_events > 0 && features.analytics_batch.limits.max_batch_bytes > 0;
         public int MaxEvents => AnalyticsEnabled ? Math.Min(25, features.analytics_batch.limits.max_events) : 0;
         public int MaxBatchBytes => AnalyticsEnabled ? Math.Min(65536, features.analytics_batch.limits.max_batch_bytes) : 0;
+
+        public bool LogicEnabled => success && HttpStatusCode == 200 && schema == 1
+            && features?.logic?.schema == 1 && features.logic.available && features.logic.contract > 0;
+        public int LogicContract => features?.logic != null ? features.logic.contract : 0;
+        public string LogicAccessMode => features?.logic != null && !string.IsNullOrEmpty(features.logic.access_mode)
+            ? features.logic.access_mode : "direct";
     }
 }
