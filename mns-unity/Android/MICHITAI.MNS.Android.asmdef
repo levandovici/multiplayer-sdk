@@ -1,0 +1,7 @@
+{
+  "name": "MICHITAI.MNS.Android",
+  "references": [
+    "MICHITAI.MNS"
+  ],
+  "overrideReferences": true
+}

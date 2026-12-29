@@ -1,0 +1,8 @@
+{
+  "name": "OfflineOrchard",
+  "references": [
+    "MICHITAI.MNS",
+    "MICHITAI.MNS.Android"
+  ],
+  "overrideReferences": true
+}
