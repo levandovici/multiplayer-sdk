@@ -64,7 +64,19 @@ void UMultiplayerSubsystem::Send(const FString& Verb, const FString& Endpoint, c
 
 	FMultiplayerRequest Request;
 	Request.Verb = Verb;
-	Request.Url = BaseUrl + TEXT("/") + Endpoint;
+	FString RootUrl = BaseUrl;
+	if (Endpoint.StartsWith(TEXT("/")))
+	{
+		if (RootUrl.EndsWith(TEXT("/api")))
+		{
+			RootUrl.LeftChopInline(4);
+		}
+		Request.Url = RootUrl + Endpoint;
+	}
+	else
+	{
+		Request.Url = BaseUrl + TEXT("/") + Endpoint;
+	}
 	Request.BodyJson = BodyJson;
 	Request.ApiToken = ApiToken;
 	Request.PlayerToken = PlayerToken;
@@ -146,7 +158,7 @@ void UMultiplayerSubsystem::SubmitAnalyticsBatch(const FString& PlayerToken, con
 		if (OnComplete) OnComplete(Result);
 		return;
 	}
-	Send(TEXT("POST"), TEXT("events.php/batch"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("/analytics/batch"), Body, PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)
@@ -171,7 +183,7 @@ void UMultiplayerSubsystem::GetDvsStatus(const FString& PlayerToken, const FStri
         return;
     }
     const FString Body = FString::Printf(TEXT(R"({"action":"status","match":"%s"})"), *Id.ToString(EGuidFormats::DigitsWithHyphensLower));
-    Send(TEXT("POST"), TEXT("dvs.php"), Body, PlayerToken, [OnComplete](const FMultiplayerResponse& Response)
+    Send(TEXT("POST"), TEXT("/dvs"), Body, PlayerToken, [OnComplete](const FMultiplayerResponse& Response)
     {
         FMultiplayerDvsStatus Result;
         Result.HttpStatus = Response.HttpStatus;

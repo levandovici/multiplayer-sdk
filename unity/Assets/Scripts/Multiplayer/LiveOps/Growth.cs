@@ -18,7 +18,7 @@ namespace Michitai.Multiplayer.LiveOps
             string environment = "production", CancellationToken ct = default)
         {
             var body = new CodeRequest { environment = Env(environment), program_id = programId };
-            return client.Send<ReferralCodeResponse>(HttpMethod.Post, client.Url("growth.php/codes"), body, ct, playerToken: playerToken);
+            return client.Send<ReferralCodeResponse>(HttpMethod.Post, client.Url("/growth/codes"), body, ct, playerToken: playerToken);
         }
 
         /// <summary>Record one referral attribution. Replays preserve the original attribution.</summary>
@@ -26,7 +26,7 @@ namespace Michitai.Multiplayer.LiveOps
             string environment = "production", CancellationToken ct = default)
         {
             var body = new ClaimRequest { environment = Env(environment), code = code };
-            return client.Send<ReferralClaimResponse>(HttpMethod.Post, client.Url("growth.php/referrals"), body, ct, playerToken: playerToken);
+            return client.Send<ReferralClaimResponse>(HttpMethod.Post, client.Url("/growth/referrals"), body, ct, playerToken: playerToken);
         }
     }
 }

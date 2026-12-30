@@ -8,6 +8,6 @@ namespace Michitai.Multiplayer.Moderation
 {
     internal static class Endpoints
     {
-        public const string Censor = "censor.php";
+        public const string Censor = "/moderation";
     }
 }

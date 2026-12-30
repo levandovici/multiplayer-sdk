@@ -597,7 +597,7 @@ public class SdkTests {
     private static void testCensorText(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] censor text");
 
-        api.when("censor.php",
+        api.when("/moderation",
             "{\"success\":true,\"clean\":false,\"filtered\":\"say **** noob\"}");
 
         CensorResponse res = Moderation.censor(client, W("c2F5IGZ1Y2sgbm9vYg=="));
@@ -606,7 +606,7 @@ public class SdkTests {
         check(!res.isClean(), "censor clean=false on profanity");
         eq("say **** noob", res.getFiltered(), "censor filtered output");
 
-        RecordedRequest rec = api.lastRequest("censor.php");
+        RecordedRequest rec = api.lastRequest("/moderation");
         eq("POST", rec.method, "censor uses POST");
         eq("PUB", rec.headers.get("x-api-token"), "censor sends api_token header");
         check(rec.query == null || !rec.query.contains("api_token"),
@@ -654,7 +654,7 @@ public class SdkTests {
         MockApi api = new MockApi();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            api.queue("/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             UUID session = UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -674,8 +674,8 @@ public class SdkTests {
             RecordedRequest caps = api.requests("capabilities.php").get(0);
             eq("GET", caps.method, "capability probe uses GET");
             check(!caps.headers.containsKey("x-game-player-token"), "capability probe remains game scoped");
-            eq(1, api.requests("events.php/batch").size(), "one analytics batch post");
-            RecordedRequest batch = api.requests("events.php/batch").get(0);
+            eq(1, api.requests("/analytics/batch").size(), "one analytics batch post");
+            RecordedRequest batch = api.requests("/analytics/batch").get(0);
             eq("POST", batch.method, "analytics flush uses POST");
             eq("PLAYER", batch.headers.get("x-game-player-token"), "analytics player token header");
             JsonNode body = parse(batch.body);
@@ -770,7 +770,7 @@ public class SdkTests {
         MockApi api = new MockApi();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            api.queue("/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "analytics expiry initialize");
@@ -787,7 +787,7 @@ public class SdkTests {
             eq(0, analytics.getCount(), "future event discarded");
             eq(TrackResult.QUEUED, analytics.trackSessionStarted(), "fresh event queued");
             eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "fresh event accepted");
-            eq(1, api.requests("events.php/batch").size(), "expired events never sent");
+            eq(1, api.requests("/analytics/batch").size(), "expired events never sent");
         } finally {
             api.stop();
         }
@@ -798,8 +798,8 @@ public class SdkTests {
         MockApi api = new MockApi();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 500, "{\"success\":false,\"error\":\"unavailable\"}");
-            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            api.queue("/analytics/batch", 500, "{\"success\":false,\"error\":\"unavailable\"}");
+            api.queue("/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "analytics replay initialize");
@@ -808,9 +808,9 @@ public class SdkTests {
             eq(1, analytics.getCount(), "ambiguous batch retained");
             eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "deliberate replay accepted");
             eq(0, analytics.getCount(), "replayed batch removed");
-            eq(2, api.requests("events.php/batch").size(), "two batch attempts");
-            eq(api.requests("events.php/batch").get(0).body,
-                api.requests("events.php/batch").get(1).body,
+            eq(2, api.requests("/analytics/batch").size(), "two batch attempts");
+            eq(api.requests("/analytics/batch").get(0).body,
+                api.requests("/analytics/batch").get(1).body,
                 "ambiguous replay preserves exact bytes and IDs");
         } finally {
             api.stop();
@@ -822,8 +822,8 @@ public class SdkTests {
         MockApi malformedApi = new MockApi();
         try {
             malformedApi.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            malformedApi.queue("events.php/batch", 202, acceptedJson(0, 0));
-            malformedApi.queue("events.php/batch", 202, acceptedJson(1, 0));
+            malformedApi.queue("/analytics/batch", 202, acceptedJson(0, 0));
+            malformedApi.queue("/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(malformedApi);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "malformed receipt initialize");
@@ -831,8 +831,8 @@ public class SdkTests {
             eq(FlushStatus.UNAVAILABLE, analytics.flush().getStatus(), "malformed accepted receipt fail-closed");
             eq(1, analytics.getCount(), "malformed receipt batch retained");
             eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "malformed receipt replay accepted");
-            eq(malformedApi.requests("events.php/batch").get(0).body,
-                malformedApi.requests("events.php/batch").get(1).body,
+            eq(malformedApi.requests("/analytics/batch").get(0).body,
+                malformedApi.requests("/analytics/batch").get(1).body,
                 "malformed receipt replay preserves bytes");
         } finally {
             malformedApi.stop();
@@ -841,10 +841,10 @@ public class SdkTests {
         MockApi api = new MockApi();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 429, analyticsErrorJson("token_quota_exceeded", 9));
-            api.queue("events.php/batch", 429, analyticsErrorJson("player_token_cap", 0));
-            api.queue("events.php/batch", 429, analyticsErrorJson("rate_limited", 3));
-            api.queue("events.php/batch", 202, acceptedJson(1, 0));
+            api.queue("/analytics/batch", 429, analyticsErrorJson("token_quota_exceeded", 9));
+            api.queue("/analytics/batch", 429, analyticsErrorJson("player_token_cap", 0));
+            api.queue("/analytics/batch", 429, analyticsErrorJson("rate_limited", 3));
+            api.queue("/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "quota initialize");
@@ -856,9 +856,9 @@ public class SdkTests {
             eq(FlushStatus.PLAYER_CAP, analytics.flush().getStatus(), "player cap typed");
             eq(FlushStatus.THROTTLED, analytics.flush().getStatus(), "unknown 429 conservative throttled");
             eq(FlushStatus.ACCEPTED, analytics.flush().getStatus(), "quota replay accepted");
-            eq(4, api.requests("events.php/batch").size(), "four quota batch attempts");
-            String first = api.requests("events.php/batch").get(0).body;
-            for (RecordedRequest request : api.requests("events.php/batch")) {
+            eq(4, api.requests("/analytics/batch").size(), "four quota batch attempts");
+            String first = api.requests("/analytics/batch").get(0).body;
+            for (RecordedRequest request : api.requests("/analytics/batch")) {
                 eq(first, request.body, "quota replay byte-identical");
             }
         } finally {
@@ -871,11 +871,11 @@ public class SdkTests {
         MockApi api = new MockApi();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 409, analyticsErrorJson("batch_conflict", 0));
-            api.queue("events.php/batch", 400, analyticsErrorJson("invalid_batch", 0));
-            api.queue("events.php/batch", 401, analyticsErrorJson("invalid_player_token", 0));
+            api.queue("/analytics/batch", 409, analyticsErrorJson("batch_conflict", 0));
+            api.queue("/analytics/batch", 400, analyticsErrorJson("invalid_batch", 0));
+            api.queue("/analytics/batch", 401, analyticsErrorJson("invalid_player_token", 0));
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 403, analyticsErrorJson("analytics_disabled", 0));
+            api.queue("/analytics/batch", 403, analyticsErrorJson("analytics_disabled", 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "terminal initialize");
@@ -905,17 +905,17 @@ public class SdkTests {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
-            api.queue("events.php/batch", 202, acceptedJson(1, 0));
-            api.delay("events.php/batch", 400);
+            api.queue("/analytics/batch", 202, acceptedJson(1, 0));
+            api.delay("/analytics/batch", 400);
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "concurrency initialize");
             eq(TrackResult.QUEUED, analytics.trackSessionStarted(), "concurrency event queued");
             Future<AnalyticsFlushResult> first = executor.submit(analytics::flush);
-            for (int i = 0; i < 100 && api.requests("events.php/batch").isEmpty(); i++) {
+            for (int i = 0; i < 100 && api.requests("/analytics/batch").isEmpty(); i++) {
                 Thread.sleep(10);
             }
-            eq(1, api.requests("events.php/batch").size(), "first flush reached transport");
+            eq(1, api.requests("/analytics/batch").size(), "first flush reached transport");
             eq(FlushStatus.BUSY, analytics.flush().getStatus(), "concurrent flush busy");
             eq(FlushStatus.ACCEPTED, first.get(2, TimeUnit.SECONDS).getStatus(), "first flush accepted");
             eq(0, analytics.getCount(), "concurrent flush removed batch");
@@ -930,13 +930,13 @@ public class SdkTests {
         System.out.println("[TEST] conditional player saves");
 
         String raw = "{\"chapter\":1,\"large\":123456789012345678901234567890}";
-        api.queue("saves.php/0", 201, "{\"success\":true,\"version\":1}", "\"1-abc\"");
+        api.queue("/saves/0", 201, "{\"success\":true,\"version\":1}", "\"1-abc\"");
         PlayerSaveResponse created = Saves.create(client, "PT", 0, raw);
         check(created.isSuccess(), "save create success");
         eq(1, created.version, "save create version");
         eq("\"1-abc\"", created.getEtag(), "save create etag captured");
         check(!created.isVersionConflict(), "save create is not conflict");
-        RecordedRequest create = api.lastRequest("saves.php/0");
+        RecordedRequest create = api.lastRequest("/saves/0");
         eq("PUT", create.method, "save create uses PUT");
         eq(raw, create.body, "save create preserves exact raw JSON");
         eq("*", create.headers.get("if-none-match"), "save create sends If-None-Match star");
@@ -944,16 +944,16 @@ public class SdkTests {
         check(create.headers.get("content-type") != null && create.headers.get("content-type").startsWith("application/json"),
             "save create sends JSON content type");
 
-        api.queue("saves.php/0", 200,
+        api.queue("/saves/0", 200,
             "{\"success\":true,\"version\":2,\"payload\":{\"large\":123456789012345678901234567890,\"text\":\"brace }\"}}",
             "\"2-def\"");
         PlayerSaveResponse read = Saves.get(client, "PT", 0);
         check(read.isSuccess(), "save read success");
         eq(new BigInteger("123456789012345678901234567890"), read.payload.get("large").bigIntegerValue(),
             "save read preserves large integer");
-        eq("GET", api.lastRequest("saves.php/0").method, "save read uses GET");
+        eq("GET", api.lastRequest("/saves/0").method, "save read uses GET");
 
-        api.queue("saves.php/0", 412,
+        api.queue("/saves/0", 412,
             "{\"success\":false,\"error\":\"save_version_conflict\",\"code\":\"save_version_conflict\",\"version\":2}",
             "\"2-def\"");
         PlayerSaveResponse conflict = Saves.update(client, "PT", 0, Map.of("chapter", 2), "\"1-abc\"");
@@ -961,16 +961,16 @@ public class SdkTests {
         check(conflict.isVersionConflict(), "save conflict typed");
         eq(2, conflict.version, "save conflict current version");
         eq("\"2-def\"", conflict.getEtag(), "save conflict current etag");
-        RecordedRequest update = api.lastRequest("saves.php/0");
+        RecordedRequest update = api.lastRequest("/saves/0");
         eq("\"1-abc\"", update.headers.get("if-match"), "save update sends exact quoted If-Match");
         eq("{\"chapter\":2}", update.body, "save update serializes object payload");
 
-        int requests = api.requests("saves.php/0").size();
+        int requests = api.requests("/saves/0").size();
         check(illegalArgument(() -> Saves.create(client, "PT", 8, Map.of())), "invalid save slot rejected client-side");
         check(illegalArgument(() -> Saves.update(client, "PT", 0, Map.of(), "1-abc")), "unquoted save etag rejected client-side");
         check(illegalArgument(() -> Saves.create(client, "PT", 0, new int[0])), "non-object save payload rejected client-side");
         check(illegalArgument(() -> Saves.create(client, "PT", 0, "{broken")), "invalid save JSON rejected client-side");
-        eq(requests, api.requests("saves.php/0").size(), "save validation happens before transport");
+        eq(requests, api.requests("/saves/0").size(), "save validation happens before transport");
     }
 
     // ====================== Main ======================
@@ -1045,17 +1045,17 @@ public class SdkTests {
         Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
 
         try {
-            api.when("dvs.php", "{\"success\":true,\"xp\":42}");
+            api.when("/dvs", "{\"success\":true,\"xp\":42}");
             check(client.dvs(Map.of("action", "lookup_manifest")).rawJson.contains("\"xp\":42"), "DVS reply");
-            check(!api.lastRequest("dvs.php").headers.containsKey("x-game-player-token"), "game-only manifest lookup");
+            check(!api.lastRequest("/dvs").headers.containsKey("x-game-player-token"), "game-only manifest lookup");
             client.dvs(Map.of("action", "progress"), "PLAYER");
-            check("PLAYER".equals(api.lastRequest("dvs.php").headers.get("x-game-player-token")), "DVS player");
+            check("PLAYER".equals(api.lastRequest("/dvs").headers.get("x-game-player-token")), "DVS player");
             client.getRoomStateCheckpoint("PLAYER");
             check("GET".equals(api.lastRequest("game_room.php/state/checkpoint").method), "checkpoint GET");
             client.issueMreConnectTicket("PLAYER", Map.of("room", "r"));
             check("POST".equals(api.lastRequest("net.php/ticket").method), "MRE ticket POST");
             client.manageDvsManifest(Map.of());
-            check("PRIV".equals(api.lastRequest("dvs_manifest.php").headers.get("x-api-private-token")), "manifest owner");
+            check("PRIV".equals(api.lastRequest("/dvs/manifest").headers.get("x-api-private-token")), "manifest owner");
             testUrlConstruction();
             testEnumWireValues();
             testRegisterPlayer(api, client);

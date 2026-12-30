@@ -19,7 +19,7 @@ public final class Growth {
         Map<String, Object> body = new HashMap<>();
         body.put("environment", env(environment));
         body.put("program_id", programId);
-        return client.send("POST", client.url("growth.php/codes"), body, ReferralCodeResponse.class, playerToken, false);
+        return client.send("POST", client.url("/growth/codes"), body, ReferralCodeResponse.class, playerToken, false);
     }
 
     /** Record one referral attribution. Replays preserve the original attribution. */
@@ -27,6 +27,6 @@ public final class Growth {
         Map<String, Object> body = new HashMap<>();
         body.put("environment", env(environment));
         body.put("code", code);
-        return client.send("POST", client.url("growth.php/referrals"), body, ReferralClaimResponse.class, playerToken, false);
+        return client.send("POST", client.url("/growth/referrals"), body, ReferralClaimResponse.class, playerToken, false);
     }
 }

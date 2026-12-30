@@ -32,7 +32,7 @@ public final class Analytics {
         "match_started", "match_ended"
     )));
 
-    private static final String EVENTS_BATCH = "events.php/batch";
+    private static final String EVENTS_BATCH = "/analytics/batch";
     private static final String DUMMY_BATCH_ID = "00000000-0000-4000-8000-000000000000";
     private static final Pattern REQUEST_ID = Pattern.compile("[0-9a-f]{32}");
     private static final DateTimeFormatter UTC_SECONDS = DateTimeFormatter

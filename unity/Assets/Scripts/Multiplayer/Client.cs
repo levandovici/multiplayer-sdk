@@ -22,7 +22,7 @@ namespace Michitai.Multiplayer
 
         // Game home. Omit the player token only for lookup_manifest.
         public Task<JsonResponse> DvsAsync(string json, string playerToken = null, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("dvs.php"), ct: ct, playerToken: playerToken, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/dvs"), ct: ct, playerToken: playerToken, rawJson: json);
 
         public Task<JsonResponse> GetRoomStateCheckpointAsync(string playerToken, CancellationToken ct = default)
             => Send<JsonResponse>(HttpMethod.Get, Url("game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken);
@@ -41,49 +41,49 @@ namespace Michitai.Multiplayer
 
         // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
         public Task<JsonResponse> ManageDvsManifestAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("dvs_manifest.php"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/dvs/manifest"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> CreateGrowthProgramAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("growth.php/programs"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/growth/programs"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> ListGrowthProgramsAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("growth.php/programs/list"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/growth/programs/list"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> CreateLiveOpsCampaignAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/campaigns"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> ListLiveOpsCampaignsAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/list"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/campaigns/list"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> CompareLiveOpsCampaignOutcomesAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/outcomes"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/campaigns/outcomes"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> TransitionLiveOpsCampaignAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/transition"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/campaigns/transition"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> UpdateLiveOpsCampaignAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/campaigns/update"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/campaigns/update"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> CreateLiveOpsDraftAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/draft"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/config/draft"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> PreviewLiveOpsConfigAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/preview"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/config/preview"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> PublishLiveOpsConfigAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/publish"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/config/publish"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> ListLiveOpsRevisionsAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/revisions"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/config/revisions"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> RollbackLiveOpsConfigAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/config/rollback"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/config/rollback"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> CreateLiveOpsRewardAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/rewards"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/rewards"), ct: ct, includePrivateToken: true, rawJson: json);
 
         public Task<JsonResponse> ListLiveOpsRewardsAsync(string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("liveops.php/rewards/list"), ct: ct, includePrivateToken: true, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("/liveops/rewards/list"), ct: ct, includePrivateToken: true, rawJson: json);
 
         private readonly string _apiToken;
         private readonly string _apiPrivateToken;
@@ -143,7 +143,10 @@ namespace Michitai.Multiplayer
             string normalized = extra.StartsWith("?") || extra.StartsWith("&")
                 ? extra.Substring(1)
                 : extra;
-            return $"{_baseUrl}{endpoint}?format={format}{(normalized.Length > 0 ? "&" + normalized : "")}";
+            string target = endpoint.StartsWith("/")
+                ? (_baseUrl.EndsWith("/api/") ? _baseUrl.Substring(0, _baseUrl.Length - 5) : _baseUrl.TrimEnd('/')) + endpoint
+                : _baseUrl + endpoint;
+            return $"{target}?format={format}{(normalized.Length > 0 ? "&" + normalized : "")}";
         }
 
         private static string SerializeBody(object body)

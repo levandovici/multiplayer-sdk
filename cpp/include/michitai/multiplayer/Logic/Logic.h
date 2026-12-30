@@ -12,7 +12,7 @@ namespace michitai {
 namespace multiplayer {
 namespace logic {
 
-/// Response envelope for POST /api/logic.php/{query,command,status}.
+/// Response envelope for POST /logic/{query,command,status}.
 struct LogicResponse : ApiResponse {
     std::string code;
     std::string name;
@@ -54,7 +54,7 @@ struct LogicResponse : ApiResponse {
     }
 };
 
-/// Minimal participant-scoped status returned by POST /api/dvs.php action=platform_status.
+/// Minimal participant-scoped status returned by POST /dvs action=platform_status.
 struct PlatformDvsStatusResponse : ApiResponse {
     std::string code;
     std::string matchId;
@@ -95,7 +95,7 @@ public:
                         int contract,
                         const nlohmann::json& input = nlohmann::json::object()) {
         nlohmann::json body{{"name", name}, {"contract", contract}, {"input", input}};
-        return client_.post<LogicResponse>(client_.url("logic.php/query"), body, playerToken, false);
+        return client_.post<LogicResponse>(client_.url("/logic/query"), body, playerToken, false);
     }
 
     LogicResponse command(const std::string& playerToken,
@@ -113,12 +113,12 @@ public:
         if (expected.has_value()) {
             body["expected"] = *expected;
         }
-        return client_.post<LogicResponse>(client_.url("logic.php/command"), body, playerToken, false);
+        return client_.post<LogicResponse>(client_.url("/logic/command"), body, playerToken, false);
     }
 
     LogicResponse status(const std::string& playerToken, const std::string& operationId) {
         nlohmann::json body{{"operation_id", operationId}};
-        return client_.post<LogicResponse>(client_.url("logic.php/status"), body, playerToken, false);
+        return client_.post<LogicResponse>(client_.url("/logic/status"), body, playerToken, false);
     }
 
     PlatformDvsStatusResponse platformDvsStatus(const std::string& playerToken,
@@ -129,7 +129,7 @@ public:
             {"match_id", matchId},
             {"environment", environment.empty() ? "production" : environment},
         };
-        return client_.post<PlatformDvsStatusResponse>(client_.url("dvs.php"), body, playerToken, false);
+        return client_.post<PlatformDvsStatusResponse>(client_.url("/dvs"), body, playerToken, false);
     }
 
 private:

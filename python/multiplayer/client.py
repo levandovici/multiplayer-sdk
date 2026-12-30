@@ -106,14 +106,19 @@ class Client:
         Credentials are never placed in the URL — they are sent as headers
         by :meth:`send`. ``extra`` may start with ``?`` or ``&``.
         """
+        if endpoint.startswith("/"):
+            base = self._base_url[:-5] if self._base_url.endswith("/api/") else self._base_url.rstrip("/")
+            target = f"{base}{endpoint}"
+        else:
+            target = f"{self._base_url}{endpoint}"
         normalized = extra.lstrip("?&")
         if normalized:
-            return f"{self._base_url}{endpoint}?{normalized}"
-        return f"{self._base_url}{endpoint}"
+            return f"{target}?{normalized}"
+        return target
 
     # Game home. Omit the player token only for lookup_manifest.
     def dvs(self, body: Dict[str, Any], player_token: Optional[str] = None) -> JsonResponse:
-        return self.send("POST", self.url("dvs.php"), body, JsonResponse,
+        return self.send("POST", self.url("/dvs"), body, JsonResponse,
                          player_token=player_token)
 
     def capabilities(self) -> JsonResponse:
@@ -142,7 +147,7 @@ class Client:
 
     # Central only. Never ship the private token in a game.
     def manage_dvs_manifest(self, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("dvs_manifest.php"), body, JsonResponse,
+        return self.send("POST", self.url("/dvs/manifest"), body, JsonResponse,
                          use_private_token=True)
 
     def send(

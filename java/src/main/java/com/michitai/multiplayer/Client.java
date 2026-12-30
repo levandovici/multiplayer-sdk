@@ -37,7 +37,7 @@ public class Client {
     }
 
     public JsonResponse dvs(Object body, String playerToken) throws IOException {
-        return send("POST", url("dvs.php"), body, JsonResponse.class, playerToken, false);
+        return send("POST", url("/dvs"), body, JsonResponse.class, playerToken, false);
     }
 
     public JsonResponse getRoomStateCheckpoint(String playerToken) throws IOException {
@@ -62,63 +62,63 @@ public class Client {
 
     // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
     public JsonResponse manageDvsManifest(Object body) throws IOException {
-        return send("POST", url("dvs_manifest.php"), body, JsonResponse.class, null, true);
+        return send("POST", url("/dvs/manifest"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse createGrowthProgram(Object body) throws IOException {
-        return send("POST", url("growth.php/programs"), body, JsonResponse.class, null, true);
+        return send("POST", url("/growth/programs"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse listGrowthPrograms(Object body) throws IOException {
-        return send("POST", url("growth.php/programs/list"), body, JsonResponse.class, null, true);
+        return send("POST", url("/growth/programs/list"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse createLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("liveops.php/campaigns"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/campaigns"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse listLiveOpsCampaigns(Object body) throws IOException {
-        return send("POST", url("liveops.php/campaigns/list"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/campaigns/list"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse compareLiveOpsCampaignOutcomes(Object body) throws IOException {
-        return send("POST", url("liveops.php/campaigns/outcomes"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/campaigns/outcomes"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse transitionLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("liveops.php/campaigns/transition"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/campaigns/transition"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse updateLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("liveops.php/campaigns/update"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/campaigns/update"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse createLiveOpsDraft(Object body) throws IOException {
-        return send("POST", url("liveops.php/config/draft"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/config/draft"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse previewLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("liveops.php/config/preview"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/config/preview"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse publishLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("liveops.php/config/publish"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/config/publish"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse listLiveOpsRevisions(Object body) throws IOException {
-        return send("POST", url("liveops.php/config/revisions"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/config/revisions"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse rollbackLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("liveops.php/config/rollback"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/config/rollback"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse createLiveOpsReward(Object body) throws IOException {
-        return send("POST", url("liveops.php/rewards"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/rewards"), body, JsonResponse.class, null, true);
     }
 
     public JsonResponse listLiveOpsRewards(Object body) throws IOException {
-        return send("POST", url("liveops.php/rewards/list"), body, JsonResponse.class, null, true);
+        return send("POST", url("/liveops/rewards/list"), body, JsonResponse.class, null, true);
     }
 
     private final String apiToken;
@@ -205,12 +205,21 @@ public class Client {
      * @return Complete URL without credentials.
      */
     public String url(String endpoint, String extra) {
+        String target;
+        if (endpoint.startsWith("/")) {
+            String root = baseUrl.endsWith("/api/")
+                ? baseUrl.substring(0, baseUrl.length() - 5)
+                : (baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl);
+            target = root + endpoint;
+        } else {
+            target = baseUrl + endpoint;
+        }
         if (extra == null || extra.isEmpty()) {
-            return baseUrl + endpoint;
+            return target;
         }
         String normalized = (extra.startsWith("?") || extra.startsWith("&"))
             ? extra.substring(1) : extra;
-        return baseUrl + endpoint + "?" + normalized;
+        return target + "?" + normalized;
     }
 
     /**

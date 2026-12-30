@@ -46,7 +46,7 @@ public:
 
     // Game home. Omit the player token only for lookup_manifest.
     JsonResponse dvs(const nlohmann::json& body, const std::string& playerToken = "") {
-        return post<JsonResponse>(url("dvs.php"), body, playerToken);
+        return post<JsonResponse>(url("/dvs"), body, playerToken);
     }
 
     JsonResponse getRoomStateCheckpoint(const std::string& playerToken) {
@@ -71,63 +71,63 @@ public:
 
     // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
     JsonResponse manageDvsManifest(const nlohmann::json& body) {
-        return post<JsonResponse>(url("dvs_manifest.php"), body, "", true);
+        return post<JsonResponse>(url("/dvs/manifest"), body, "", true);
     }
 
     JsonResponse createGrowthProgram(const nlohmann::json& body) {
-        return post<JsonResponse>(url("growth.php/programs"), body, "", true);
+        return post<JsonResponse>(url("/growth/programs"), body, "", true);
     }
 
     JsonResponse listGrowthPrograms(const nlohmann::json& body) {
-        return post<JsonResponse>(url("growth.php/programs/list"), body, "", true);
+        return post<JsonResponse>(url("/growth/programs/list"), body, "", true);
     }
 
     JsonResponse createLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/campaigns"), body, "", true);
+        return post<JsonResponse>(url("/liveops/campaigns"), body, "", true);
     }
 
     JsonResponse listLiveOpsCampaigns(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/campaigns/list"), body, "", true);
+        return post<JsonResponse>(url("/liveops/campaigns/list"), body, "", true);
     }
 
     JsonResponse compareLiveOpsCampaignOutcomes(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/campaigns/outcomes"), body, "", true);
+        return post<JsonResponse>(url("/liveops/campaigns/outcomes"), body, "", true);
     }
 
     JsonResponse transitionLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/campaigns/transition"), body, "", true);
+        return post<JsonResponse>(url("/liveops/campaigns/transition"), body, "", true);
     }
 
     JsonResponse updateLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/campaigns/update"), body, "", true);
+        return post<JsonResponse>(url("/liveops/campaigns/update"), body, "", true);
     }
 
     JsonResponse createLiveOpsDraft(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/config/draft"), body, "", true);
+        return post<JsonResponse>(url("/liveops/config/draft"), body, "", true);
     }
 
     JsonResponse previewLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/config/preview"), body, "", true);
+        return post<JsonResponse>(url("/liveops/config/preview"), body, "", true);
     }
 
     JsonResponse publishLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/config/publish"), body, "", true);
+        return post<JsonResponse>(url("/liveops/config/publish"), body, "", true);
     }
 
     JsonResponse listLiveOpsRevisions(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/config/revisions"), body, "", true);
+        return post<JsonResponse>(url("/liveops/config/revisions"), body, "", true);
     }
 
     JsonResponse rollbackLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/config/rollback"), body, "", true);
+        return post<JsonResponse>(url("/liveops/config/rollback"), body, "", true);
     }
 
     JsonResponse createLiveOpsReward(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/rewards"), body, "", true);
+        return post<JsonResponse>(url("/liveops/rewards"), body, "", true);
     }
 
     JsonResponse listLiveOpsRewards(const nlohmann::json& body) {
-        return post<JsonResponse>(url("liveops.php/rewards/list"), body, "", true);
+        return post<JsonResponse>(url("/liveops/rewards/list"), body, "", true);
     }
 
     /// Initialize a new client

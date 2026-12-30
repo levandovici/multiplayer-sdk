@@ -239,7 +239,19 @@ void FMultiplayerWireSpec::Define()
 				{
 					FMultiplayerRequest Request;
 					Request.Verb = Verb;
-					Request.Url = StubBase + TEXT("/") + Endpoint;
+					FString RootUrl = StubBase;
+					if (Endpoint.StartsWith(TEXT("/")))
+					{
+						if (RootUrl.EndsWith(TEXT("/api")))
+						{
+							RootUrl.LeftChopInline(4);
+						}
+						Request.Url = RootUrl + Endpoint;
+					}
+					else
+					{
+						Request.Url = StubBase + TEXT("/") + Endpoint;
+					}
 					Request.BodyJson = Body;
 					Request.ApiToken = TEXT("TEST-GAME-KEY");
 					Request.PlayerToken = PlayerToken;
@@ -300,7 +312,7 @@ void FMultiplayerWireSpec::Define()
 										Event.SessionId = MichitaiMultiplayer::NewV4Guid();
 										Event.EventId = MichitaiMultiplayer::NewV4Guid();
 										Event.OccurredAt = FDateTime::UtcNow();
-										Send(TEXT("POST"), TEXT("events.php/batch"),
+										Send(TEXT("POST"), TEXT("/analytics/batch"),
 											MichitaiMultiplayerJson::SerializeAnalyticsBatch({ Event }, MichitaiMultiplayer::NewV4Guid()),
 											State->PlayerToken,
 											[State, Send, Fail, Done](const FMultiplayerResponse& BatchResponse) mutable

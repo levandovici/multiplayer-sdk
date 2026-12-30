@@ -35,7 +35,7 @@ public final class LiveOps {
     public static LiveOpsConfigResponse fetchConfig(Client client, String environment, Integer revision, String etag) throws IOException {
         String query = "&environment=" + q(env(environment));
         if (revision != null) query += "&revision=" + revision;
-        return client.send("GET", client.url("liveops.php/config", query), null, LiveOpsConfigResponse.class,
+        return client.send("GET", client.url("/liveops/config", query), null, LiveOpsConfigResponse.class,
             null, false, etagHeader(etag));
     }
 
@@ -43,13 +43,13 @@ public final class LiveOps {
     public static LiveOpsEventsResponse fetchEvents(Client client, String environment, Integer revision, String etag) throws IOException {
         String query = "&environment=" + q(env(environment));
         if (revision != null) query += "&revision=" + revision;
-        return client.send("GET", client.url("liveops.php/events", query), null, LiveOpsEventsResponse.class,
+        return client.send("GET", client.url("/liveops/events", query), null, LiveOpsEventsResponse.class,
             null, false, etagHeader(etag));
     }
 
     /** Fetch eligible active campaigns. Fetching records exposure, so cache the result in game code. */
     public static PlayerCampaignsResponse playerCampaigns(Client client, String playerToken, String environment) throws IOException {
-        return client.send("GET", client.url("liveops.php/player/campaigns", "&environment=" + q(env(environment))),
+        return client.send("GET", client.url("/liveops/player/campaigns", "&environment=" + q(env(environment))),
             null, PlayerCampaignsResponse.class, playerToken, false);
     }
 
@@ -58,20 +58,20 @@ public final class LiveOps {
         Map<String, Object> body = new HashMap<>();
         body.put("environment", env(environment));
         body.put("campaign_id", campaignId);
-        return client.send("POST", client.url("liveops.php/player/campaigns/trigger"), body, CampaignTriggerResponse.class, playerToken, false);
+        return client.send("POST", client.url("/liveops/player/campaigns/trigger"), body, CampaignTriggerResponse.class, playerToken, false);
     }
 
     /** Set or clear the player's all-campaign opt-out. */
     public static CampaignOptOutResponse setCampaignOptOut(Client client, String playerToken, boolean optOut) throws IOException {
         Map<String, Object> body = new HashMap<>();
         body.put("opt_out", optOut);
-        return client.send("POST", client.url("liveops.php/player/campaigns/optout"), body, CampaignOptOutResponse.class, playerToken, false);
+        return client.send("POST", client.url("/liveops/player/campaigns/optout"), body, CampaignOptOutResponse.class, playerToken, false);
     }
 
     /** Claim a reward; same-period replay never grants twice. */
     public static RewardClaimResponse claimReward(Client client, String playerToken, String rewardId, String environment) throws IOException {
         Map<String, Object> body = new HashMap<>();
         body.put("environment", env(environment));
-        return client.send("POST", client.url("liveops.php/rewards/" + q(rewardId) + "/claim"), body, RewardClaimResponse.class, playerToken, false);
+        return client.send("POST", client.url("/liveops/rewards/" + q(rewardId) + "/claim"), body, RewardClaimResponse.class, playerToken, false);
     }
 }

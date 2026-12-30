@@ -43,7 +43,16 @@ std::string Client::url(const std::string& endpoint, const std::string& extra) c
     if (!normalized.empty() && (normalized.front() == '?' || normalized.front() == '&')) {
         normalized.erase(0, 1);
     }
-    std::string result = baseUrl_ + "/" + endpoint;
+    std::string result;
+    if (!endpoint.empty() && endpoint.front() == '/') {
+        std::string root = baseUrl_;
+        if (root.size() >= 4 && root.compare(root.size() - 4, 4, "/api") == 0) {
+            root.erase(root.size() - 4);
+        }
+        result = root + endpoint;
+    } else {
+        result = baseUrl_ + "/" + endpoint;
+    }
     if (!normalized.empty()) {
         result += "?" + normalized;
     }

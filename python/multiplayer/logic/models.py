@@ -10,7 +10,7 @@ from ..api_response import ApiResponse
 
 @dataclass
 class LogicResponse(ApiResponse):
-    """Response envelope for ``POST /api/logic.php/{query,command,status}``."""
+    """Response envelope for ``POST /logic/{query,command,status}``."""
 
     code: Optional[str] = None
     name: Optional[str] = None
@@ -53,7 +53,7 @@ class LogicResponse(ApiResponse):
 
 @dataclass
 class PlatformDvsStatusResponse(ApiResponse):
-    """Minimal participant-scoped status for ``POST /api/dvs.php action=platform_status``."""
+    """Minimal participant-scoped status for ``POST /dvs action=platform_status``."""
 
     code: Optional[str] = None
     match_id: Optional[str] = None

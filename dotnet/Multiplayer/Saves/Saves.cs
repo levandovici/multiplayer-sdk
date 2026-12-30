@@ -13,7 +13,7 @@ namespace Michitai.Multiplayer.Saves
     /// </summary>
     public static class Saves
     {
-        private const string Endpoint = "saves.php";
+        private const string Endpoint = "/saves";
 
         private static int Slot(int slot)
         {

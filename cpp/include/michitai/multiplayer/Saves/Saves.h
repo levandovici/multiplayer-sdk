@@ -179,7 +179,7 @@ public:
 private:
     static std::string endpoint(int slot) {
         validateSlot(slot);
-        return "saves.php/" + std::to_string(slot);
+        return "/saves/" + std::to_string(slot);
     }
 
     static void validateSlot(int slot) {

@@ -14,7 +14,7 @@ namespace MichitaiMultiplayerJson
 	MULTIPLAYER_API FString SerializeRegisterRequest(const FString& PlayerName);
 
 	/**
-	 * Body of POST /api/events.php/batch. Events are capped at 25 per batch by
+	 * Body of POST /analytics/batch. Events are capped at 25 per batch by
 	 * the server; the caller owns batching. Returns an empty string when the
 	 * event array is empty or exceeds the cap.
 	 */

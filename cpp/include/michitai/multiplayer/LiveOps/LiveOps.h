@@ -280,7 +280,7 @@ public:
         if (revision >= 0) query += "&revision=" + std::to_string(revision);
         std::map<std::string, std::string> headers;
         if (!etag.empty()) headers["If-None-Match"] = etag;
-        return client.get<LiveOpsConfigResponse>(client.url("liveops.php/config", query), "", false, headers);
+        return client.get<LiveOpsConfigResponse>(client.url("/liveops/config", query), "", false, headers);
     }
 
     /// Raw event schedule read. Event ETags cover schedule state.
@@ -290,34 +290,34 @@ public:
         if (revision >= 0) query += "&revision=" + std::to_string(revision);
         std::map<std::string, std::string> headers;
         if (!etag.empty()) headers["If-None-Match"] = etag;
-        return client.get<LiveOpsEventsResponse>(client.url("liveops.php/events", query), "", false, headers);
+        return client.get<LiveOpsEventsResponse>(client.url("/liveops/events", query), "", false, headers);
     }
 
     /// Fetch eligible active campaigns. Fetching records exposure, so cache the result in game code.
     static PlayerCampaignsResponse playerCampaigns(Client& client, const std::string& playerToken,
                                                    const std::string& environment = "production") {
         return client.get<PlayerCampaignsResponse>(
-            client.url("liveops.php/player/campaigns", "&environment=" + urlEncode(environmentOrDefault(environment))), playerToken);
+            client.url("/liveops/player/campaigns", "&environment=" + urlEncode(environmentOrDefault(environment))), playerToken);
     }
 
     /// Report a campaign trigger; replays are deduplicated server-side.
     static CampaignTriggerResponse triggerCampaign(Client& client, const std::string& playerToken,
                                                    const std::string& campaignId, const std::string& environment = "production") {
         nlohmann::json body = {{"environment", environmentOrDefault(environment)}, {"campaign_id", campaignId}};
-        return client.post<CampaignTriggerResponse>(client.url("liveops.php/player/campaigns/trigger"), body, playerToken);
+        return client.post<CampaignTriggerResponse>(client.url("/liveops/player/campaigns/trigger"), body, playerToken);
     }
 
     /// Set or clear the player's all-campaign opt-out.
     static CampaignOptOutResponse setCampaignOptOut(Client& client, const std::string& playerToken, bool optOut) {
         nlohmann::json body = {{"opt_out", optOut}};
-        return client.post<CampaignOptOutResponse>(client.url("liveops.php/player/campaigns/optout"), body, playerToken);
+        return client.post<CampaignOptOutResponse>(client.url("/liveops/player/campaigns/optout"), body, playerToken);
     }
 
     /// Claim a reward; same-period replay never grants twice.
     static RewardClaimResponse claimReward(Client& client, const std::string& playerToken,
                                            const std::string& rewardId, const std::string& environment = "production") {
         nlohmann::json body = {{"environment", environmentOrDefault(environment)}};
-        return client.post<RewardClaimResponse>(client.url("liveops.php/rewards/" + urlEncode(rewardId) + "/claim"), body, playerToken);
+        return client.post<RewardClaimResponse>(client.url("/liveops/rewards/" + urlEncode(rewardId) + "/claim"), body, playerToken);
     }
 };
 
@@ -328,14 +328,14 @@ public:
     static ReferralCodeResponse mintCode(Client& client, const std::string& playerToken,
                                          const std::string& programId, const std::string& environment = "production") {
         nlohmann::json body = {{"environment", environmentOrDefault(environment)}, {"program_id", programId}};
-        return client.post<ReferralCodeResponse>(client.url("growth.php/codes"), body, playerToken);
+        return client.post<ReferralCodeResponse>(client.url("/growth/codes"), body, playerToken);
     }
 
     /// Record one referral attribution. Replays preserve the original attribution.
     static ReferralClaimResponse claimReferral(Client& client, const std::string& playerToken,
                                                const std::string& code, const std::string& environment = "production") {
         nlohmann::json body = {{"environment", environmentOrDefault(environment)}, {"code", code}};
-        return client.post<ReferralClaimResponse>(client.url("growth.php/referrals"), body, playerToken);
+        return client.post<ReferralClaimResponse>(client.url("/growth/referrals"), body, playerToken);
     }
 };
 

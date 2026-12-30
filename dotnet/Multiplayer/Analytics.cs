@@ -355,7 +355,7 @@ namespace Michitai.Multiplayer
             var responseReceived = false;
             try
             {
-                response = await _client.Send<AnalyticsReceipt>(HttpMethod.Post, _client.Url("events.php/batch"),
+                response = await _client.Send<AnalyticsReceipt>(HttpMethod.Post, _client.Url("/analytics/batch"),
                     batch, ct, playerToken: playerToken);
                 responseReceived = true;
             }

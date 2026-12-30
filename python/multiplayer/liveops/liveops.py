@@ -24,7 +24,7 @@ from .models import (
     RewardClaimResponse,
 )
 
-LIVEOPS = "liveops.php"
+LIVEOPS = "/liveops"
 
 
 def _environment(environment: str) -> str:

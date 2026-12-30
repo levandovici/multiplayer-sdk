@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Michitai.Multiplayer.Logic
 {
-    /// <summary>Response envelope for POST /api/logic.php/{query,command,status}.</summary>
+    /// <summary>Response envelope for POST /logic/{query,command,status}.</summary>
     public sealed class LogicResponse : ApiResponse
     {
         [JsonPropertyName("code")] public string? Code { get; set; }
@@ -33,7 +33,7 @@ namespace Michitai.Multiplayer.Logic
         [JsonIgnore] public bool ShouldBackoff => HttpStatusCode == 429 || HttpStatusCode == 503;
     }
 
-    /// <summary>Minimal participant-scoped status returned by POST /api/dvs.php action=platform_status.</summary>
+    /// <summary>Minimal participant-scoped status returned by POST /dvs action=platform_status.</summary>
     public sealed class PlatformDvsStatusResponse : ApiResponse
     {
         [JsonPropertyName("code")] public string? Code { get; set; }
@@ -63,7 +63,7 @@ namespace Michitai.Multiplayer.Logic
             => _client.GetCapabilitiesAsync(ct);
 
         public Task<LogicResponse> QueryAsync(string playerToken, string name, int contract, object? input = null, CancellationToken ct = default)
-            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("logic.php/query"), new
+            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/query"), new
             {
                 name,
                 contract,
@@ -90,11 +90,11 @@ namespace Michitai.Multiplayer.Logic
             {
                 body["expected"] = expected;
             }
-            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("logic.php/command"), body, ct, playerToken);
+            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/command"), body, ct, playerToken);
         }
 
         public Task<LogicResponse> StatusAsync(string playerToken, string operationId, CancellationToken ct = default)
-            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("logic.php/status"), new
+            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/status"), new
             {
                 operation_id = operationId
             }, ct, playerToken);
@@ -104,7 +104,7 @@ namespace Michitai.Multiplayer.Logic
             string matchId,
             string environment = "production",
             CancellationToken ct = default)
-            => _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("dvs.php"), new
+            => _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("/dvs"), new
             {
                 action = "platform_status",
                 match_id = matchId,

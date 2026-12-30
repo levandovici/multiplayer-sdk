@@ -19,10 +19,11 @@ class CoordinatorTests(unittest.TestCase):
         client.issue_mre_connect_ticket("player", {})
         calls = session.request.call_args_list
         self.assertEqual(len(calls), 8)
-        for i, path in enumerate(["dvs.php", "dvs.php", "dvs_manifest.php",
+        for i, path in enumerate(["/dvs", "/dvs", "/dvs/manifest",
                                   "game_room.php/state/checkpoint", "game_room.php/state/checkpoint",
                                   "net.php/create", "net.php/join", "net.php/ticket"]):
-            self.assertEqual(calls[i].args, ("GET" if i == 3 else "POST", "https://api.michitai.com/api/" + path))
+            expected_url = ("https://api.michitai.com" + path) if path.startswith("/") else ("https://api.michitai.com/api/" + path)
+            self.assertEqual(calls[i].args, ("GET" if i == 3 else "POST", expected_url))
             headers = calls[i].kwargs["headers"]
             self.assertEqual(headers.get("X-Game-Player-Token"), None if i in (0, 2) else "player")
             self.assertEqual(headers.get("X-Api-Private-Token"), "owner" if i == 2 else None)

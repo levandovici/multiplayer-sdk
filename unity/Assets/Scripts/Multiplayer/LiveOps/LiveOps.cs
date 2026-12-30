@@ -27,7 +27,7 @@ namespace Michitai.Multiplayer.LiveOps
             var query = "&environment=" + Q(Env(environment));
             if (revision.HasValue) query += "&revision=" + revision.Value;
             var headers = etag != null ? new Dictionary<string, string> { ["If-None-Match"] = etag } : null;
-            return client.Send<LiveOpsConfigResponse>(HttpMethod.Get, client.Url("liveops.php/config", query), null, ct, extraHeaders: headers);
+            return client.Send<LiveOpsConfigResponse>(HttpMethod.Get, client.Url("/liveops/config", query), null, ct, extraHeaders: headers);
         }
 
         /// <summary>Raw event schedule read. Event ETags cover schedule state.</summary>
@@ -37,7 +37,7 @@ namespace Michitai.Multiplayer.LiveOps
             var query = "&environment=" + Q(Env(environment));
             if (revision.HasValue) query += "&revision=" + revision.Value;
             var headers = etag != null ? new Dictionary<string, string> { ["If-None-Match"] = etag } : null;
-            return client.Send<LiveOpsEventsResponse>(HttpMethod.Get, client.Url("liveops.php/events", query), null, ct, extraHeaders: headers);
+            return client.Send<LiveOpsEventsResponse>(HttpMethod.Get, client.Url("/liveops/events", query), null, ct, extraHeaders: headers);
         }
 
         /// <summary>Fetch eligible active campaigns. Fetching records exposure, so cache the result in game code.</summary>
@@ -45,7 +45,7 @@ namespace Michitai.Multiplayer.LiveOps
             string environment = "production", CancellationToken ct = default)
         {
             return client.Send<PlayerCampaignsResponse>(HttpMethod.Get,
-                client.Url("liveops.php/player/campaigns", "&environment=" + Q(Env(environment))), null, ct, playerToken: playerToken);
+                client.Url("/liveops/player/campaigns", "&environment=" + Q(Env(environment))), null, ct, playerToken: playerToken);
         }
 
         /// <summary>Report a campaign trigger; replays are deduplicated server-side.</summary>
@@ -53,13 +53,13 @@ namespace Michitai.Multiplayer.LiveOps
             string environment = "production", CancellationToken ct = default)
         {
             var body = new TriggerRequest { environment = Env(environment), campaign_id = campaignId };
-            return client.Send<CampaignTriggerResponse>(HttpMethod.Post, client.Url("liveops.php/player/campaigns/trigger"), body, ct, playerToken: playerToken);
+            return client.Send<CampaignTriggerResponse>(HttpMethod.Post, client.Url("/liveops/player/campaigns/trigger"), body, ct, playerToken: playerToken);
         }
 
         /// <summary>Set or clear the player's all-campaign opt-out.</summary>
         public static Task<CampaignOptOutResponse> SetCampaignOptOutAsync(Client client, string playerToken, bool optOut, CancellationToken ct = default)
         {
-            return client.Send<CampaignOptOutResponse>(HttpMethod.Post, client.Url("liveops.php/player/campaigns/optout"), new OptOutRequest { opt_out = optOut }, ct, playerToken: playerToken);
+            return client.Send<CampaignOptOutResponse>(HttpMethod.Post, client.Url("/liveops/player/campaigns/optout"), new OptOutRequest { opt_out = optOut }, ct, playerToken: playerToken);
         }
 
         /// <summary>Claim a reward; same-period replay never grants twice.</summary>
@@ -67,7 +67,7 @@ namespace Michitai.Multiplayer.LiveOps
             string environment = "production", CancellationToken ct = default)
         {
             return client.Send<RewardClaimResponse>(HttpMethod.Post,
-                client.Url("liveops.php/rewards/" + Q(rewardId) + "/claim"), new EnvironmentRequest { environment = Env(environment) }, ct, playerToken: playerToken);
+                client.Url("/liveops/rewards/" + Q(rewardId) + "/claim"), new EnvironmentRequest { environment = Env(environment) }, ct, playerToken: playerToken);
         }
     }
 }

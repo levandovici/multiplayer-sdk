@@ -88,7 +88,19 @@ void UMultiplayerSubsystem::SendWithHeaders(const FString& Verb, const FString& 
 
 	FMultiplayerRequest Request;
 	Request.Verb = Verb;
-	Request.Url = BaseUrl + TEXT("/") + Endpoint;
+	FString RootUrl = BaseUrl;
+	if (Endpoint.StartsWith(TEXT("/")))
+	{
+		if (RootUrl.EndsWith(TEXT("/api")))
+		{
+			RootUrl.LeftChopInline(4);
+		}
+		Request.Url = RootUrl + Endpoint;
+	}
+	else
+	{
+		Request.Url = BaseUrl + TEXT("/") + Endpoint;
+	}
 	Request.BodyJson = BodyJson;
 	Request.ApiToken = ApiToken;
 	Request.PlayerToken = PlayerToken;
@@ -104,7 +116,7 @@ void UMultiplayerSubsystem::FetchLiveOpsConfig(const FString& Environment, int32
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("liveops.php/config"), LiveOpsEnvironment(Environment), Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/liveops/config"), LiveOpsEnvironment(Environment), Revision),
 		FString(), FString(), Headers,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -127,7 +139,7 @@ void UMultiplayerSubsystem::FetchLiveOpsEvents(const FString& Environment, int32
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("liveops.php/events"), LiveOpsEnvironment(Environment), Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/liveops/events"), LiveOpsEnvironment(Environment), Revision),
 		FString(), FString(), Headers,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -159,7 +171,7 @@ void UMultiplayerSubsystem::GetLiveOpsConfig(const FString& Environment, bool bU
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("liveops.php/config"), Env, Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/liveops/config"), Env, Revision),
 		FString(), FString(), Headers,
 		[this, Key, bHasEntry, CachedBody, CachedEtag, OnComplete](const FMultiplayerResponse& Response) mutable
 		{
@@ -224,7 +236,7 @@ void UMultiplayerSubsystem::GetLiveOpsEvents(const FString& Environment, bool bU
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("liveops.php/events"), Env, Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/liveops/events"), Env, Revision),
 		FString(), FString(), Headers,
 		[this, Key, bHasEntry, CachedBody, CachedEtag, OnComplete](const FMultiplayerResponse& Response) mutable
 		{
@@ -361,7 +373,7 @@ void UMultiplayerSubsystem::InvalidateLiveOpsCache(const FString& Resource, cons
 void UMultiplayerSubsystem::GetPlayerCampaigns(const FString& PlayerToken, const FString& Environment,
 	TFunction<void(const FMultiplayerCampaignsResult&)> OnComplete)
 {
-	const FString Endpoint = TEXT("liveops.php/player/campaigns?environment=") + LiveOpsUrlEncode(LiveOpsEnvironment(Environment));
+	const FString Endpoint = TEXT("/liveops/player/campaigns?environment=") + LiveOpsUrlEncode(LiveOpsEnvironment(Environment));
 	Send(TEXT("GET"), Endpoint, FString(), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -379,7 +391,7 @@ void UMultiplayerSubsystem::GetPlayerCampaigns(const FString& PlayerToken, const
 void UMultiplayerSubsystem::TriggerCampaign(const FString& PlayerToken, const FString& CampaignId, const FString& Environment,
 	TFunction<void(const FMultiplayerCampaignTriggerResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("liveops.php/player/campaigns/trigger"),
+	Send(TEXT("POST"), TEXT("/liveops/player/campaigns/trigger"),
 		MichitaiMultiplayerLiveOpsJson::SerializeCampaignTrigger(CampaignId, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -397,7 +409,7 @@ void UMultiplayerSubsystem::TriggerCampaign(const FString& PlayerToken, const FS
 void UMultiplayerSubsystem::SetCampaignOptOut(const FString& PlayerToken, bool bOptOut,
 	TFunction<void(const FMultiplayerOptOutResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("liveops.php/player/campaigns/optout"),
+	Send(TEXT("POST"), TEXT("/liveops/player/campaigns/optout"),
 		MichitaiMultiplayerLiveOpsJson::SerializeCampaignOptOut(bOptOut), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -415,7 +427,7 @@ void UMultiplayerSubsystem::SetCampaignOptOut(const FString& PlayerToken, bool b
 void UMultiplayerSubsystem::ClaimReward(const FString& PlayerToken, const FString& RewardId, const FString& Environment,
 	TFunction<void(const FMultiplayerRewardClaimResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("liveops.php/rewards/") + LiveOpsUrlEncode(RewardId) + TEXT("/claim"),
+	Send(TEXT("POST"), TEXT("/liveops/rewards/") + LiveOpsUrlEncode(RewardId) + TEXT("/claim"),
 		MichitaiMultiplayerLiveOpsJson::SerializeEnvironmentOnly(Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -433,7 +445,7 @@ void UMultiplayerSubsystem::ClaimReward(const FString& PlayerToken, const FStrin
 void UMultiplayerSubsystem::MintReferralCode(const FString& PlayerToken, const FString& ProgramId, const FString& Environment,
 	TFunction<void(const FMultiplayerReferralCodeResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("growth.php/codes"),
+	Send(TEXT("POST"), TEXT("/growth/codes"),
 		MichitaiMultiplayerLiveOpsJson::SerializeReferralCodeMint(ProgramId, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -451,7 +463,7 @@ void UMultiplayerSubsystem::MintReferralCode(const FString& PlayerToken, const F
 void UMultiplayerSubsystem::ClaimReferral(const FString& PlayerToken, const FString& Code, const FString& Environment,
 	TFunction<void(const FMultiplayerReferralClaimResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("growth.php/referrals"),
+	Send(TEXT("POST"), TEXT("/growth/referrals"),
 		MichitaiMultiplayerLiveOpsJson::SerializeReferralClaim(Code, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{

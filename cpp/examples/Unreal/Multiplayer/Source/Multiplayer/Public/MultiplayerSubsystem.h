@@ -64,7 +64,7 @@ public:
 	void GetServerTime(TFunction<void(const FMultiplayerTimeResult&)> OnComplete);
 
 	/**
-	 * POST /api/events.php/batch — submit up to 25 durable analytics events.
+	 * POST /analytics/batch — submit up to 25 durable analytics events.
 	 * The receipt is the committed server outcome: on transport failure the
 	 * caller should retry the identical payload (same batch and event ids),
 	 * and the replayed receipt never double-counts. Durable offline queueing
@@ -73,13 +73,13 @@ public:
 	void SubmitAnalyticsBatch(const FString& PlayerToken, const TArray<FMultiplayerAnalyticsEvent>& Events,
 		const FString& BatchId, TFunction<void(const FMultiplayerBatchReceipt&)> OnComplete);
 
-	/** Raw GET /api/liveops.php/config. Revision pins a revision; Etag is sent
+	/** Raw GET /liveops/config. Revision pins a revision; Etag is sent
 	 *  as If-None-Match for conditional reads. No player token � published
 	 *  config is game-key-only and never carries secrets. */
 	void FetchLiveOpsConfig(const FString& Environment, int32 Revision, const FString& Etag,
 		TFunction<void(const FMultiplayerLiveOpsConfigResult&)> OnComplete);
 
-	/** Raw GET /api/liveops.php/events under the same validator rules. */
+	/** Raw GET /liveops/events under the same validator rules. */
 	void FetchLiveOpsEvents(const FString& Environment, int32 Revision, const FString& Etag,
 		TFunction<void(const FMultiplayerLiveOpsEventsResult&)> OnComplete);
 
@@ -106,24 +106,24 @@ public:
 	/** Drops one resource/environment ("config"/"events") or everything when empty. */
 	void InvalidateLiveOpsCache(const FString& Resource, const FString& Environment);
 
-	/** GET /api/liveops.php/player/campaigns � eligible active campaigns.
+	/** GET /liveops/player/campaigns � eligible active campaigns.
 	 *  Fetching records exposure server-side; cache the result in game code. */
 	void GetPlayerCampaigns(const FString& PlayerToken, const FString& Environment,
 		TFunction<void(const FMultiplayerCampaignsResult&)> OnComplete);
 
-	/** POST /api/liveops.php/player/campaigns/trigger � replays deduplicate. */
+	/** POST /liveops/player/campaigns/trigger � replays deduplicate. */
 	void TriggerCampaign(const FString& PlayerToken, const FString& CampaignId, const FString& Environment,
 		TFunction<void(const FMultiplayerCampaignTriggerResult&)> OnComplete);
 
-	/** POST /api/liveops.php/player/campaigns/optout. */
+	/** POST /liveops/player/campaigns/optout. */
 	void SetCampaignOptOut(const FString& PlayerToken, bool bOptOut,
 		TFunction<void(const FMultiplayerOptOutResult&)> OnComplete);
 
-	/** POST /api/liveops.php/rewards/{rewardId}/claim � same-period replay never grants twice. */
+	/** POST /liveops/rewards/{rewardId}/claim � same-period replay never grants twice. */
 	void ClaimReward(const FString& PlayerToken, const FString& RewardId, const FString& Environment,
 		TFunction<void(const FMultiplayerRewardClaimResult&)> OnComplete);
 
-	/** POST /api/growth.php/codes � mint or return the stable referral code. */
+	/** POST /growth/codes � mint or return the stable referral code. */
 	void MintReferralCode(const FString& PlayerToken, const FString& ProgramId, const FString& Environment,
 		TFunction<void(const FMultiplayerReferralCodeResult&)> OnComplete);
 
@@ -177,7 +177,7 @@ public:
 	 */
 	TSharedPtr<FMultiplayerRealtimeClient> ConnectRealtime(const FMultiplayerRealtimeTokenResult& TokenResult);
 
-	/** POST /api/growth.php/referrals � record one attribution; replays preserve the original. */
+	/** POST /growth/referrals � record one attribution; replays preserve the original. */
 	void ClaimReferral(const FString& PlayerToken, const FString& Code, const FString& Environment,
 		TFunction<void(const FMultiplayerReferralClaimResult&)> OnComplete);
 

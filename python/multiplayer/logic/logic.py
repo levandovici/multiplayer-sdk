@@ -55,7 +55,7 @@ class Logic:
     ) -> LogicResponse:
         return self._client.send(
             "POST",
-            self._client.url("logic.php/query"),
+            self._client.url("/logic/query"),
             {"name": name, "contract": contract, "input": input_data if input_data is not None else {}},
             LogicResponse,
             player_token=player_token,
@@ -81,7 +81,7 @@ class Logic:
             body["expected"] = expected
         return self._client.send(
             "POST",
-            self._client.url("logic.php/command"),
+            self._client.url("/logic/command"),
             body,
             LogicResponse,
             player_token=player_token,
@@ -90,7 +90,7 @@ class Logic:
     def status(self, player_token: str, operation_id: str) -> LogicResponse:
         return self._client.send(
             "POST",
-            self._client.url("logic.php/status"),
+            self._client.url("/logic/status"),
             {"operation_id": operation_id},
             LogicResponse,
             player_token=player_token,
@@ -105,7 +105,7 @@ class Logic:
     ) -> PlatformDvsStatusResponse:
         return self._client.send(
             "POST",
-            self._client.url("dvs.php"),
+            self._client.url("/dvs"),
             {"action": "platform_status", "match_id": match_id, "environment": environment},
             PlatformDvsStatusResponse,
             player_token=player_token,

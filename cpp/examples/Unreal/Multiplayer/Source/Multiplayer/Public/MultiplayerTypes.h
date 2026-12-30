@@ -12,7 +12,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "MultiplayerTypes.generated.h"
 
-/** Analytics event names accepted by POST /api/events.php/batch. */
+/** Analytics event names accepted by POST /analytics/batch. */
 UENUM(BlueprintType)
 enum class EMultiplayerEventName : uint8
 {
