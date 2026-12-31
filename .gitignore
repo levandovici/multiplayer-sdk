@@ -6,6 +6,9 @@
 Thumbs.db
 Desktop.ini
 
+# Gradle — local build caches are regenerated
+.gradle/
+
 # IDE
 .vs/
 .vscode/
