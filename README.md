@@ -2,7 +2,7 @@
 
 Official multi-language client SDKs for the [Michitai Multiplayer API](https://api.michitai.com). The SDK helps game developers add player accounts, presence, matchmaking, rooms, realtime messaging, social features, leaderboards, moderation, cloud-stored game data, regional service discovery, and verifiable deterministic gameplay without building that infrastructure from scratch.
 
-This repository contains parallel implementations for Unity, .NET, Java, Python, and C++. The implementations share the same core API concepts and broad endpoint coverage while using idiomatic serialization, concurrency, and platform integrations for each runtime.
+This repository contains parallel implementations for Unity, .NET, Java, Python, and C++, plus the MNS Unity Android notification preview. The implementations share the same core API concepts and broad endpoint coverage while using idiomatic serialization, concurrency, and platform integrations for each runtime.
 
 > **License notice:** this SDK is distributed under the proprietary, service-only [Michitai Service SDK License](LICENSE). It is not an open-source license. You may integrate, modify, and bundle the SDK in applications that use the Michitai service, including commercial games, subject to the license terms.
 
@@ -44,6 +44,7 @@ multiplayer-sdk/
 ├── cpp/       C++17 SDK, CMake static library, and console example
 ├── dotnet/    .NET 8 C# SDK and console example
 ├── java/      Java 11+ SDK, Maven project, reference example, and mock-server harness
+├── mns-unity/ MICHITAI.MNS Android notification preview and Offline Orchard sample
 ├── python/    Python 3.9+ package and end-to-end example
 ├── unity/     Unity project, Unity C# SDK, platform integrations, and samples
 └── LICENSE    Michitai Service SDK License
@@ -55,11 +56,12 @@ multiplayer-sdk/
 | --- | --- | --- | --- |
 | [Unity](unity/) | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, includes DVS, Steam, Google Play, and realtime support |
 | [.NET](dotnet/) | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
-| [Java](java/) | Java 11+, Maven | Locally built Maven artifact (`1.4.0-alpha.1`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
+| [Java](java/) | Java 11+, Maven | Locally built Maven artifact (`2.0.0`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
 | [Python](python/) | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
 | [C++](cpp/) | C++17 compiler, CMake 3.20+ | CMake static library target | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
+| [MNS Unity](mns-unity/) | Unity 6 + Android | Source scripts copied into `Assets` | `MICHITAI.MNS` Android push/notification preview (`1.0.0-alpha.1`) with REST fallback; see [mns-unity/README.md](mns-unity/README.md) |
 
-Core REST APIs and the realtime transport are implemented across the five SDKs. The repository also contains analytics, cloud saves, LiveOps, growth, and regional routing APIs, with availability varying by language. Check each SDK source and guide for its current coverage. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK.
+Core REST APIs and the realtime transport are implemented across the five game SDKs. The repository also contains analytics, cloud saves, LiveOps, growth, and regional routing APIs, with availability varying by language. Check each SDK source and guide for its current coverage. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK. MNS Unity is a separate Android notification preview and does not change the five-SDK multiplayer surface.
 
 ## Getting started
 
@@ -276,7 +278,7 @@ After installing to the local Maven repository, depend on:
 <dependency>
   <groupId>com.michitai</groupId>
   <artifactId>multiplayer</artifactId>
-  <version>1.0.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
@@ -547,6 +549,7 @@ The end-to-end `Game` examples require real API credentials and a reachable Mich
 - Service home: <https://api.michitai.com>
 - API documentation: <https://api.michitai.com/api/index.php>
 - Python SDK guide: [python/README.md](python/README.md)
+- MNS Unity preview guide: [mns-unity/README.md](mns-unity/README.md)
 - DVS Unity sample: [unity/Assets/Samples/DvsXp/README.md](unity/Assets/Samples/DvsXp/README.md)
 - Support and licensing permissions: <support@michitai.com>
 
