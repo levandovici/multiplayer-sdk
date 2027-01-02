@@ -91,7 +91,7 @@ target_link_libraries(game_example
 )
 
 # Optional Steam support: enables the Steam login demo in Game.cpp via
-# include/michitai/multiplayer/Steam/SteamTicket.h (GetAuthTicketForWebApi
+# include/michitai/multiplayer/Core/Steam/SteamTicket.h (GetAuthTicketForWebApi
 # -> Players::registerPlayerWithSteam). Requires the Steamworks SDK
 # (>= 1.57, partner.steamgames.com) — point STEAMWORKS_SDK_DIR at the
 # extracted sdk/ dir containing public/ and redistributable_bin/.

@@ -31,15 +31,36 @@ Only the newest release of each SDK is supported. All older SDK releases are **n
 
 | SDK | Supported version | Status | Notes |
 | --- | --- | --- | --- |
-| Unity | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
-| .NET | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
-| Java | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
-| Python | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
-| C++ (incl. Unreal preview) | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
-| JavaScript | `2.1.1` | Supported | Distributed via [api.michitai.com/platform/javascript/](https://api.michitai.com/platform/javascript/) (no mirror in this repo) |
+| Unity | `2.2.0` | Supported | Three-layer `MICHITAI.MULTIPLAYER` / `CORE` / `MODULE` layout (`.asmdef` assemblies) |
+| .NET | `2.2.0` | Supported | Three-layer `MICHITAI.MULTIPLAYER` / `CORE` / `MODULE` layout |
+| Java | `2.2.0` | Supported | Three-layer `multiplayer` / `core` / `module` packages |
+| Python | `2.2.0` | Supported | Three-layer `multiplayer` / `core` / `module` packages |
+| C++ (incl. Unreal preview) | `2.2.0` | Supported | Three-layer `michitai_multiplayer` / `core` / `module` targets |
+| JavaScript | `2.2.0` | Supported | Three-layer exports (`./core`, `./module`); distributed via [api.michitai.com/platform/javascript/](https://api.michitai.com/platform/javascript/) (no mirror in this repo) |
 | MNS Unity | `1.0.0-alpha.3` | Supported (preview) | Independent Android notification preview (`/api/module/mns/v1/devices/`) |
 
-All earlier releases — including `2.1.0`, `2.0.1-alpha.1`, `2.0.0`, all `1.x` releases, and MNS Unity `1.0.0-alpha.1`/`1.0.0-alpha.2` — are **no longer supported**. Versioned archives and SHA-256 checksums are published at [api.michitai.com/api/#sdk-versions](https://api.michitai.com/api/#sdk-versions).
+All earlier releases — including `2.1.1`, `2.1.0`, `2.0.1-alpha.1`, `2.0.0`, all `1.x` releases, and MNS Unity `1.0.0-alpha.1`/`1.0.0-alpha.2` — are **no longer supported**. Versioned archives and SHA-256 checksums are published at [api.michitai.com/api/#sdk-versions](https://api.michitai.com/api/#sdk-versions).
+
+## Three-layer architecture
+
+As of `2.2.0`, every game SDK separates shared transport from Core (`/api/core/*`) and optional Module (`/api/module/*`) services with zero circular dependencies:
+
+```text
+MICHITAI.MULTIPLAYER              (shared HTTP transport, Client, ApiResponse, Errors, TokenBudget, OperationIds, GameCapabilities, SdkVersion)
+   └── MICHITAI.MULTIPLAYER.CORE     (/api/core/* services, Steam/GooglePlay helpers, local NameRules/TextFilter)
+          └── MICHITAI.MULTIPLAYER.MODULE  (/api/module/* services: Analytics, Dvs, Growth, LiveOps, Logic, Moderation API, Realtime/MRE, Saves)
+```
+
+`Client` is pure HTTP transport and no longer holds module methods or properties.
+
+- **Unity:** `MICHITAI.MULTIPLAYER.asmdef`, `Core/MICHITAI.MULTIPLAYER.CORE.asmdef`, `Module/MICHITAI.MULTIPLAYER.MODULE.asmdef`.
+- **.NET:** `Michitai.Multiplayer`, `Michitai.Multiplayer.Core.*`, `Michitai.Multiplayer.Module.*`.
+- **Java:** `com.michitai.multiplayer`, `com.michitai.multiplayer.core.*`, `com.michitai.multiplayer.module.*`.
+- **Python:** `multiplayer` (`Client`), `multiplayer.core` (`CoreClient`), `multiplayer.module` (`ModuleClient`, `attach_modules`), and `MultiplayerClient` umbrella.
+- **C++:** CMake targets `michitai_multiplayer`, `michitai_multiplayer_core`, `michitai_multiplayer_module`, plus `multiplayer_sdk` umbrella target.
+- **JavaScript:** package exports `.`, `./core`, `./module`, `./module/realtime` (with `./realtime` compatibility alias).
+
+`mns-unity` (`MICHITAI.MNS`) remains independent.
 
 ## Feature overview
 
@@ -71,11 +92,11 @@ multiplayer-sdk/
 
 | SDK | Current version | Runtime / toolchain | Distribution model | Notes |
 | --- | --- | --- | --- | --- |
-| [Unity](unity/) | `2.1.1` | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, includes DVS, Steam, Google Play, and realtime support |
-| [.NET](dotnet/) | `2.1.1` | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
-| [Java](java/) | `2.1.1` | Java 11+, Maven | Locally built Maven artifact (`2.1.1`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
-| [Python](python/) | `2.1.1` | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
-| [C++](cpp/) | `2.1.1` | C++17 compiler, CMake 3.20+ | CMake static library target | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
+| [Unity](unity/) | `2.2.0` | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, 3 `.asmdef` assemblies; includes DVS, Steam, Google Play, and realtime support |
+| [.NET](dotnet/) | `2.2.0` | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
+| [Java](java/) | `2.2.0` | Java 11+, Maven | Locally built Maven artifact (`2.2.0`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
+| [Python](python/) | `2.2.0` | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
+| [C++](cpp/) | `2.2.0` | C++17 compiler, CMake 3.20+ | CMake library targets | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
 | [MNS Unity](mns-unity/) | `1.0.0-alpha.3` | Unity 6 + Android | Source scripts copied into `Assets` | `MICHITAI.MNS` Android push/notification preview (`1.0.0-alpha.3`) with REST fallback; see [mns-unity/README.md](mns-unity/README.md) |
 
 Core REST APIs and the realtime transport are implemented across the five game SDKs. The repository also contains analytics, cloud saves, LiveOps, growth, and regional routing APIs, with availability varying by language. Check each SDK source and guide for its current coverage. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK. MNS Unity is a separate Android notification preview and does not change the five-SDK multiplayer surface.
@@ -124,9 +145,9 @@ python -m pip install -e ".[realtime]"
 ### Minimal example
 
 ```python
-from multiplayer import Client
+from multiplayer import CoreClient  # or MultiplayerClient for core + modules
 
-client = Client("PUBLIC_API_TOKEN")
+client = CoreClient("PUBLIC_API_TOKEN")
 
 registration = client.players.register("PlayerOne", {"level": 1})
 if not registration.success:
@@ -180,8 +201,8 @@ dotnet run --project dotnet/Michitai.csproj
 ```csharp
 using System;
 using Michitai.Multiplayer;
-using Michitai.Multiplayer.Players;
-using Michitai.Multiplayer.Rooms;
+using Michitai.Multiplayer.Core.Players;
+using Michitai.Multiplayer.Core.Rooms;
 
 var client = new Client("PUBLIC_API_TOKEN");
 
@@ -212,7 +233,7 @@ Console.WriteLine(room.Room_id);
 
 ### Integrate
 
-Open `unity/` directly as a Unity project, or copy `unity/Assets/Scripts/Multiplayer/` into your project's `Assets` folder. Preserve the supplied `.meta` files, especially when using the DVS Roslyn analyzer. The included project was authored with Unity `6000.4.0f1`.
+Open `unity/` directly as a Unity project, or copy `unity/Assets/Scripts/Multiplayer/` into your project's `Assets` folder. Preserve the supplied `.meta` files and `.asmdef` assembly definitions (`MICHITAI.MULTIPLAYER`, `MICHITAI.MULTIPLAYER.CORE`, `MICHITAI.MULTIPLAYER.MODULE`), especially when using the DVS Roslyn analyzer. The included project was authored with Unity `6000.4.0f1`.
 
 The Unity SDK uses Unity-specific JSON formatting. Keep `useUnityFormat: true` when constructing the client.
 
@@ -222,8 +243,8 @@ The Unity SDK uses Unity-specific JSON formatting. Keep `useUnityFormat: true` w
 using System;
 using UnityEngine;
 using Michitai.Multiplayer;
-using Michitai.Multiplayer.Players;
-using Michitai.Multiplayer.Rooms;
+using Michitai.Multiplayer.Core.Players;
+using Michitai.Multiplayer.Core.Rooms;
 
 public class MultiplayerExample : MonoBehaviour
 {
@@ -295,7 +316,7 @@ After installing to the local Maven repository, depend on:
 <dependency>
   <groupId>com.michitai</groupId>
   <artifactId>multiplayer</artifactId>
-  <version>2.1.1</version>
+  <version>2.2.0</version>
 </dependency>
 ```
 
@@ -303,11 +324,11 @@ After installing to the local Maven repository, depend on:
 
 ```java
 import com.michitai.multiplayer.Client;
-import com.michitai.multiplayer.players.PlayerAuthResponse;
-import com.michitai.multiplayer.players.PlayerRegisterResponse;
-import com.michitai.multiplayer.players.Players;
-import com.michitai.multiplayer.rooms.RoomCreateResponse;
-import com.michitai.multiplayer.rooms.Rooms;
+import com.michitai.multiplayer.core.players.PlayerAuthResponse;
+import com.michitai.multiplayer.core.players.PlayerRegisterResponse;
+import com.michitai.multiplayer.core.players.Players;
+import com.michitai.multiplayer.core.rooms.RoomCreateResponse;
+import com.michitai.multiplayer.core.rooms.Rooms;
 
 public class Example {
     public static void main(String[] args) throws Exception {
@@ -358,7 +379,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build --config Release
 ```
 
-CMake fetches pinned versions of `nlohmann_json` and `cpr` on first configure. The build produces the static `multiplayer_sdk` library and the `game_example` executable.
+CMake fetches pinned versions of `nlohmann_json` and `cpr` on first configure. The build produces `michitai_multiplayer`, `michitai_multiplayer_core`, `michitai_multiplayer_module`, the `multiplayer_sdk` umbrella target, and the `game_example` executable.
 
 To embed the SDK in a CMake project, add the `cpp/` directory and link the target:
 
@@ -374,8 +395,8 @@ target_link_libraries(your_game PRIVATE multiplayer_sdk)
 #include <optional>
 #include <stdexcept>
 #include <michitai/multiplayer/Client.h>
-#include <michitai/multiplayer/Players/Players.h>
-#include <michitai/multiplayer/Rooms/Rooms.h>
+#include <michitai/multiplayer/Core/Players/Players.h>
+#include <michitai/multiplayer/Core/Rooms/Rooms.h>
 
 using namespace michitai::multiplayer;
 
@@ -414,7 +435,7 @@ int main() {
 }
 ```
 
-Optional Steam demo support is described in the commented block in [cpp/CMakeLists.txt](cpp/CMakeLists.txt) and in [cpp/include/michitai/multiplayer/Steam/SteamTicket.h](cpp/include/michitai/multiplayer/Steam/SteamTicket.h).
+Optional Steam demo support is described in the commented block in [cpp/CMakeLists.txt](cpp/CMakeLists.txt) and in [cpp/include/michitai/multiplayer/Core/Steam/SteamTicket.h](cpp/include/michitai/multiplayer/Core/Steam/SteamTicket.h).
 
 ## Realtime messaging
 
@@ -428,7 +449,7 @@ UDP packets carry a sender-assigned sequence number and are treated as latest-wi
 Python example:
 
 ```python
-from multiplayer.rooms.realtime import Realtime, RoomTargetPlayer, get_token, realtime_server_url
+from multiplayer.module.realtime import Realtime, RoomTargetPlayer, get_token, realtime_server_url
 
 async def connect_realtime(client, player_token):
     token = get_token(client, player_token)
@@ -534,7 +555,7 @@ The Unity SDK includes DVS components for deterministic replay-backed verificati
 Start with:
 
 - [unity/Assets/Samples/DvsXp/README.md](unity/Assets/Samples/DvsXp/README.md) — end-to-end protected XP sample;
-- [unity/Assets/Scripts/Multiplayer/Dvs/Analyzers/AnalyzerDiagnostics.md](unity/Assets/Scripts/Multiplayer/Dvs/Analyzers/AnalyzerDiagnostics.md) — analyzer diagnostics and deterministic replay review guidance.
+- [unity/Assets/Scripts/Multiplayer/Module/Dvs/Analyzers/AnalyzerDiagnostics.md](unity/Assets/Scripts/Multiplayer/Module/Dvs/Analyzers/AnalyzerDiagnostics.md) — analyzer diagnostics and deterministic replay review guidance.
 
 DVS gameplay code must be deterministic. In particular, replay logic should use fixed ticks instead of frame time, seeded `DvsRandom` instead of system randomness, canonical serialization, and stable ordering.
 

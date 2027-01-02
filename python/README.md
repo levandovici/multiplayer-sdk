@@ -6,7 +6,7 @@ server time sync and realtime (WebSocket) updates.
 
 ## Install
 
-Download the latest supported versioned ZIP (for example `python-SDK-2.1.1.zip`) from the [Python SDK page](https://api.michitai.com/platform/python/)
+Download the latest supported versioned ZIP (for example `python-SDK-2.2.0.zip`) from the [Python SDK page](https://api.michitai.com/platform/python/)
 and extract it next to your game code, or install this directory with pip. Only the newest release is supported; older versions are no longer supported:
 
 ```bash
@@ -14,12 +14,25 @@ pip install .            # core SDK (requires `requests`)
 pip install .[realtime]  # + `websockets` for realtime rooms
 ```
 
+## Three-layer architecture
+
+As of `2.2.0`, the SDK separates shared transport from Core and optional Module services:
+
+- **`multiplayer`** — pure HTTP `Client`, `ApiResponse`, `errors`, `token_budget`, `operations`.
+- **`multiplayer.core`** — `CoreClient` and `/api/core/*` services (`players`, `rooms`, `actions`, `updates`, `matchmaking`, `matchmaking_requests`, `leaderboard`, `games`, `friends`, `time`, `regions`, local `moderation.name_rules` / `moderation.text_filter`).
+- **`multiplayer.module`** — `ModuleClient`, `attach_modules(client)`, and optional `/api/module/*` services (`analytics`, `dvs`, `growth`, `liveops`, `logic`, server `moderation`, `realtime` / `mre`, `saves`).
+- **`MultiplayerClient`** — convenience umbrella subclassing `CoreClient` and attaching all module facades.
+
 ## Quick start
 
 ```python
-from multiplayer import Client
+from multiplayer import MultiplayerClient
 
-client = Client("YOUR_API_TOKEN", "YOUR_PRIVATE_TOKEN")
+client = MultiplayerClient("YOUR_API_TOKEN", "YOUR_PRIVATE_TOKEN")
+
+# Or use Core-only:
+# from multiplayer.core import CoreClient
+# client = CoreClient("YOUR_API_TOKEN")
 
 # Register & authenticate a player
 reg = client.players.register("PlayerOne", {"level": 1, "class": "mage"})
@@ -195,7 +208,7 @@ generate them with `generate_operation_id()` and keep them out of logs.
 ## Realtime (async)
 
 ```python
-from multiplayer.rooms.realtime import Realtime, RealtimeRecovery, RoomTargetPlayer, realtime_server_url
+from multiplayer.module.realtime import Realtime, RealtimeRecovery, RoomTargetPlayer, realtime_server_url
 
 token = Realtime.get_token(client, player_token)
 recovery = RealtimeRecovery(
