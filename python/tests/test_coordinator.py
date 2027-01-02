@@ -19,7 +19,7 @@ class CoordinatorTests(unittest.TestCase):
         client.issue_mre_connect_ticket("player", {})
         calls = session.request.call_args_list
         self.assertEqual(len(calls), 8)
-        for i, path in enumerate(["/dvs", "/dvs", "/dvs/manifest",
+        for i, path in enumerate(["/module/dvs", "/module/dvs", "/module/dvs/manifest",
                                   "game_room.php/state/checkpoint", "game_room.php/state/checkpoint",
                                   "net.php/create", "net.php/join", "net.php/ticket"]):
             expected_url = ("https://api.michitai.com" + path) if path.startswith("/") else ("https://api.michitai.com/api/" + path)

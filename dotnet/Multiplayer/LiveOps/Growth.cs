@@ -8,7 +8,7 @@ namespace Michitai.Multiplayer.LiveOps
     /// <summary>Player-safe growth referral helpers.</summary>
     public static class Growth
     {
-        private const string Endpoint = "/growth";
+        private const string Endpoint = "/module/growth";
         private static string Env(string? environment) => string.IsNullOrEmpty(environment) ? "production" : environment!;
 
         /// <summary>Mint or return the player's stable referral code for a program.</summary>

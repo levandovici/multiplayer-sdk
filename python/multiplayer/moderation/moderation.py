@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..client import Client
 from .models import CensorResponse
 
-CENSOR = "/moderation"
+CENSOR = "/module/moderation"
 
 
 class Moderation:

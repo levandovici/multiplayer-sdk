@@ -158,7 +158,7 @@ void UMultiplayerSubsystem::SubmitAnalyticsBatch(const FString& PlayerToken, con
 		if (OnComplete) OnComplete(Result);
 		return;
 	}
-	Send(TEXT("POST"), TEXT("/analytics/batch"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("/module/analytics/batch"), Body, PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)
@@ -183,7 +183,7 @@ void UMultiplayerSubsystem::GetDvsStatus(const FString& PlayerToken, const FStri
         return;
     }
     const FString Body = FString::Printf(TEXT(R"({"action":"status","match":"%s"})"), *Id.ToString(EGuidFormats::DigitsWithHyphensLower));
-    Send(TEXT("POST"), TEXT("/dvs"), Body, PlayerToken, [OnComplete](const FMultiplayerResponse& Response)
+    Send(TEXT("POST"), TEXT("/module/dvs"), Body, PlayerToken, [OnComplete](const FMultiplayerResponse& Response)
     {
         FMultiplayerDvsStatus Result;
         Result.HttpStatus = Response.HttpStatus;

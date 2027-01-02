@@ -29,7 +29,7 @@ namespace Michitai.Multiplayer.Logic
         public bool ShouldBackoff => HttpStatusCode == 429 || HttpStatusCode == 503;
     }
 
-    /// <summary>Minimal participant-scoped status returned by POST /dvs action=platform_status.</summary>
+    /// <summary>Minimal participant-scoped status returned by POST /module/dvs action=platform_status.</summary>
     [Serializable]
     public sealed class PlatformDvsStatusResponse : ApiResponse
     {
@@ -62,7 +62,7 @@ namespace Michitai.Multiplayer.Logic
         public Task<LogicResponse> QueryAsync(string playerToken, string name, int contract, string inputJson = "{}", CancellationToken ct = default)
         {
             var body = "{\"name\":" + Quote(name) + ",\"contract\":" + contract + ",\"input\":" + (string.IsNullOrWhiteSpace(inputJson) ? "{}" : inputJson) + "}";
-            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/query"), ct: ct, playerToken: playerToken, rawJson: body);
+            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/query"), ct: ct, playerToken: playerToken, rawJson: body);
         }
 
         public Task<LogicResponse> CommandAsync(string playerToken, string name, int contract, string operationId = null, string expectedJson = null, string inputJson = "{}", CancellationToken ct = default)
@@ -74,19 +74,19 @@ namespace Michitai.Multiplayer.Logic
                 body += ",\"expected\":" + expectedJson;
             }
             body += "}";
-            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/command"), ct: ct, playerToken: playerToken, rawJson: body);
+            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/command"), ct: ct, playerToken: playerToken, rawJson: body);
         }
 
         public Task<LogicResponse> StatusAsync(string playerToken, string operationId, CancellationToken ct = default)
         {
             var body = "{\"operation_id\":" + Quote(operationId) + "}";
-            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/logic/status"), ct: ct, playerToken: playerToken, rawJson: body);
+            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/status"), ct: ct, playerToken: playerToken, rawJson: body);
         }
 
         public Task<PlatformDvsStatusResponse> GetPlatformDvsStatusAsync(string playerToken, string matchId, string environment = "production", CancellationToken ct = default)
         {
             var body = "{\"action\":\"platform_status\",\"match_id\":" + Quote(matchId) + ",\"environment\":" + Quote(string.IsNullOrEmpty(environment) ? "production" : environment) + "}";
-            return _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("/dvs"), ct: ct, playerToken: playerToken, rawJson: body);
+            return _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("/module/dvs"), ct: ct, playerToken: playerToken, rawJson: body);
         }
 
         private static string Quote(string value)

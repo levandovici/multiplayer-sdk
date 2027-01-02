@@ -11,7 +11,7 @@ namespace moderation {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* Censor = "/moderation";
+    constexpr const char* Censor = "/module/moderation";
 }
 
 // ====================== RESPONSE TYPES ======================

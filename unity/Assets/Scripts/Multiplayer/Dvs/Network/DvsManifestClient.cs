@@ -37,7 +37,7 @@ namespace Michitai.Multiplayer.Dvs
 
         async Task<T> Post<T>(object request, CancellationToken ct) where T : ApiResponse, new()
         {
-            var response = await client.Send<T>(HttpMethod.Post, client.Url("/dvs"), request, ct);
+            var response = await client.Send<T>(HttpMethod.Post, client.Url("/module/dvs"), request, ct);
             if (!response.success) throw new DvsRequestException(response.HttpStatusCode, response.error ?? "DVS manifest lookup failed.");
             return response;
         }

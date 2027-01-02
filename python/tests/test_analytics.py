@@ -98,7 +98,7 @@ class AnalyticsTest(unittest.TestCase):
         self.assertIn("/capabilities.php", session.calls[0]["url"])
         self.assertNotIn("X-Game-Player-Token", session.calls[0]["headers"])
         self.assertEqual(session.calls[1]["method"], "POST")
-        self.assertIn("/analytics/batch", session.calls[1]["url"])
+        self.assertIn("/module/analytics/batch", session.calls[1]["url"])
         self.assertEqual(session.calls[1]["headers"]["X-Api-Token"], "KEY")
         self.assertEqual(session.calls[1]["headers"]["X-Game-Player-Token"], "PT")
         body = session.calls[1]["json"]

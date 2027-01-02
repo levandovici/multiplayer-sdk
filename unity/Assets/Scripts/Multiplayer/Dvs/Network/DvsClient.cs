@@ -113,7 +113,7 @@ namespace Michitai.Multiplayer.Dvs
 
         internal async Task<T> Post<T>(object request, CancellationToken ct) where T : ApiResponse, new()
         {
-            var response = await client.Send<T>(HttpMethod.Post, client.Url("/dvs"), request, ct, playerToken: token);
+            var response = await client.Send<T>(HttpMethod.Post, client.Url("/module/dvs"), request, ct, playerToken: token);
             if (!response.success) throw new DvsRequestException(response.HttpStatusCode, response.error ?? "DVS request failed.");
             return response;
         }

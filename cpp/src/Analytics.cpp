@@ -13,7 +13,7 @@ namespace michitai {
 namespace multiplayer {
 
 namespace {
-const char* EVENTS_BATCH = "/analytics/batch";
+const char* EVENTS_BATCH = "/module/analytics/batch";
 const char* DUMMY_BATCH_ID = "00000000-0000-4000-8000-000000000000";
 const std::regex UUID_V4_PATTERN(
     "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");

@@ -18,7 +18,7 @@ from .models import (
 )
 
 CAPABILITIES = "capabilities.php"
-EVENTS_BATCH = "/analytics/batch"
+EVENTS_BATCH = "/module/analytics/batch"
 ANALYTICS_BATCH_MAX_BYTES = 65536
 ANALYTICS_BATCH_MAX_EVENTS = 25
 ANALYTICS_CLIENT_EVENTS = frozenset({

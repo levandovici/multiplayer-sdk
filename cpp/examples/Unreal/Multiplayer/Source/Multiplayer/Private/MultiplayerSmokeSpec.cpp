@@ -312,7 +312,7 @@ void FMultiplayerWireSpec::Define()
 										Event.SessionId = MichitaiMultiplayer::NewV4Guid();
 										Event.EventId = MichitaiMultiplayer::NewV4Guid();
 										Event.OccurredAt = FDateTime::UtcNow();
-										Send(TEXT("POST"), TEXT("/analytics/batch"),
+										Send(TEXT("POST"), TEXT("/module/analytics/batch"),
 											MichitaiMultiplayerJson::SerializeAnalyticsBatch({ Event }, MichitaiMultiplayer::NewV4Guid()),
 											State->PlayerToken,
 											[State, Send, Fail, Done](const FMultiplayerResponse& BatchResponse) mutable

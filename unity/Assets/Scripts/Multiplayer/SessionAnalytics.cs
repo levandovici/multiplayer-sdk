@@ -285,7 +285,7 @@ namespace Michitai.Multiplayer
             var responseReceived = false;
             try
             {
-                response = await client.Send<Receipt>(HttpMethod.Post, client.Url("/analytics/batch"),
+                response = await client.Send<Receipt>(HttpMethod.Post, client.Url("/module/analytics/batch"),
                     batch, request.Token, playerToken: playerToken);
                 request.Token.ThrowIfCancellationRequested();
                 responseReceived = true;

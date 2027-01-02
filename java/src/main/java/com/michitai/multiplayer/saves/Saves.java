@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Saves {
     private Saves() {}
 
-    private static final String ENDPOINT = "/saves";
+    private static final String ENDPOINT = "/module/saves";
 
     private static int slot(int slot) {
         if (slot < 0 || slot > 7) {

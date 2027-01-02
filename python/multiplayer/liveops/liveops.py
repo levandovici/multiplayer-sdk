@@ -24,7 +24,7 @@ from .models import (
     RewardClaimResponse,
 )
 
-LIVEOPS = "/liveops"
+LIVEOPS = "/module/liveops"
 
 
 def _environment(environment: str) -> str:

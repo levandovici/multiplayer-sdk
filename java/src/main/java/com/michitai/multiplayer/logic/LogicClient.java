@@ -84,7 +84,7 @@ public final class LogicClient {
         body.put("name", name);
         body.put("contract", contract);
         body.put("input", input != null ? input : Map.of());
-        return client.send("POST", client.url("/logic/query"), body, LogicResponse.class, playerToken, false);
+        return client.send("POST", client.url("/module/logic/query"), body, LogicResponse.class, playerToken, false);
     }
 
     public static LogicResponse command(Client client, String playerToken, String name, int contract,
@@ -98,13 +98,13 @@ public final class LogicClient {
             body.put("expected", expected);
         }
         body.put("input", input != null ? input : Map.of());
-        return client.send("POST", client.url("/logic/command"), body, LogicResponse.class, playerToken, false);
+        return client.send("POST", client.url("/module/logic/command"), body, LogicResponse.class, playerToken, false);
     }
 
     public static LogicResponse status(Client client, String playerToken, String operationId) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("operation_id", operationId);
-        return client.send("POST", client.url("/logic/status"), body, LogicResponse.class, playerToken, false);
+        return client.send("POST", client.url("/module/logic/status"), body, LogicResponse.class, playerToken, false);
     }
 
     public static PlatformDvsStatusResponse platformDvsStatus(Client client, String playerToken,
@@ -113,6 +113,6 @@ public final class LogicClient {
         body.put("action", "platform_status");
         body.put("match_id", matchId);
         body.put("environment", (environment == null || environment.isEmpty()) ? "production" : environment);
-        return client.send("POST", client.url("/dvs"), body, PlatformDvsStatusResponse.class, playerToken, false);
+        return client.send("POST", client.url("/module/dvs"), body, PlatformDvsStatusResponse.class, playerToken, false);
     }
 }

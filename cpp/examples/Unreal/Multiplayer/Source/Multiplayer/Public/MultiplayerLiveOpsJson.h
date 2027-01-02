@@ -10,19 +10,19 @@
 
 namespace MichitaiMultiplayerLiveOpsJson
 {
-	/** Body of POST /liveops/player/campaigns/trigger. */
+	/** Body of POST /module/liveops/player/campaigns/trigger. */
 	MULTIPLAYER_API FString SerializeCampaignTrigger(const FString& CampaignId, const FString& Environment);
 
-	/** Body of POST /liveops/player/campaigns/optout. */
+	/** Body of POST /module/liveops/player/campaigns/optout. */
 	MULTIPLAYER_API FString SerializeCampaignOptOut(bool bOptOut);
 
-	/** Body of POST /liveops/rewards/{rewardId}/claim. */
+	/** Body of POST /module/liveops/rewards/{rewardId}/claim. */
 	MULTIPLAYER_API FString SerializeEnvironmentOnly(const FString& Environment);
 
-	/** Body of POST /growth/codes. */
+	/** Body of POST /module/growth/codes. */
 	MULTIPLAYER_API FString SerializeReferralCodeMint(const FString& ProgramId, const FString& Environment);
 
-	/** Body of POST /growth/referrals. */
+	/** Body of POST /module/growth/referrals. */
 	MULTIPLAYER_API FString SerializeReferralClaim(const FString& Code, const FString& Environment);
 
 	/** Parses a liveops.php/config response. Etag comes from response headers. */

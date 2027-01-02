@@ -118,7 +118,7 @@ class Client:
 
     # Game home. Omit the player token only for lookup_manifest.
     def dvs(self, body: Dict[str, Any], player_token: Optional[str] = None) -> JsonResponse:
-        return self.send("POST", self.url("/dvs"), body, JsonResponse,
+        return self.send("POST", self.url("/module/dvs"), body, JsonResponse,
                          player_token=player_token)
 
     def capabilities(self) -> JsonResponse:
@@ -147,7 +147,7 @@ class Client:
 
     # Central only. Never ship the private token in a game.
     def manage_dvs_manifest(self, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("/dvs/manifest"), body, JsonResponse,
+        return self.send("POST", self.url("/module/dvs/manifest"), body, JsonResponse,
                          use_private_token=True)
 
     def send(

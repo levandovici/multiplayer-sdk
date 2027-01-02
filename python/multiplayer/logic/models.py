@@ -53,7 +53,7 @@ class LogicResponse(ApiResponse):
 
 @dataclass
 class PlatformDvsStatusResponse(ApiResponse):
-    """Minimal participant-scoped status for ``POST /dvs action=platform_status``."""
+    """Minimal participant-scoped status for ``POST /module/dvs action=platform_status``."""
 
     code: Optional[str] = None
     match_id: Optional[str] = None
