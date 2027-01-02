@@ -12,7 +12,7 @@ from .models import (
     ReferralCodeResponse,
 )
 
-GROWTH = "/module/growth"
+GROWTH = "/api/module/growth"
 
 
 def _environment(environment: str) -> str:

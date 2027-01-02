@@ -77,7 +77,7 @@ namespace MICHITAI.MNS
             Status = state.deleting ? "Deletion pending" : state.enabled ? "Pending" : "Off";
             http = new HttpClient(transport ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             {
-                BaseAddress = new Uri("https://api.michitai.com/module/mns/v1/devices/"),
+                BaseAddress = new Uri("https://api.michitai.com/api/module/mns/v1/devices/"),
                 Timeout = TimeSpan.FromSeconds(12)
             };
         }

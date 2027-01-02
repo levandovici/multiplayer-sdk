@@ -41,7 +41,7 @@ class SavesTest(unittest.TestCase):
         self.assertEqual(response.version, 1)
         self.assertEqual(response.etag, '"1-abc"')
         self.assertEqual(call["method"], "PUT")
-        self.assertIn("/module/saves/0", call["url"])
+        self.assertIn("/api/module/saves/0", call["url"])
         self.assertEqual(call["kwargs"]["data"], raw)
         self.assertNotIn("json", call["kwargs"])
         self.assertEqual(call["headers"]["If-None-Match"], "*")

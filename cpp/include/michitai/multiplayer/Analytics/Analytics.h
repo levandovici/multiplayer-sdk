@@ -40,7 +40,7 @@ struct GameCapabilities : public ApiResponse {
     int effectiveMaxBatchBytes() const;
 };
 
-/// Wire receipt for POST /module/analytics/batch. Invalid integer/count shapes
+/// Wire receipt for POST /api/module/analytics/batch. Invalid integer/count shapes
 /// stay invalid instead of being silently coerced.
 struct AnalyticsReceipt : public ApiResponse {
     long long accepted = -1;

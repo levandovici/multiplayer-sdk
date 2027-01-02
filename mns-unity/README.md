@@ -18,7 +18,7 @@ Use Client.Changed for status and Received for foreground reward notices. Orchar
 
 ## REST fallback
 
-For a custom transport, use HTTPS at https://api.michitai.com/mns/v1/devices/ with JSON, no cookies and no redirects. Use the public app header X-MNS-App for both enrollment calls.
+For a custom transport, use HTTPS at https://api.michitai.com/api/module/mns/v1/devices/ with JSON, no cookies and no redirects. Use the public app header X-MNS-App for both enrollment calls.
 
 - POST register with an opaque persistent installation_id, platform android, os_permission granted and the current push_token. Wait for 202 pending and proof_dispatched. Match device_id and challenge_id to the data-only enrollment_proof message. POST confirm with installation_id, challenge_id and proof_code within five minutes. Store the one-time installation_token securely after 200 active.
 - Use only X-MNS-Installation with that credential for subsequent operations. POST register with provider fcm, environment sandbox and the replacement push_token. PUT preferences with {"categories":{"rewards":false}} to opt out of rewards. DELETE me erases the installation on 204. Unconfirmed registrations have no self-delete credential and must expire server-side.

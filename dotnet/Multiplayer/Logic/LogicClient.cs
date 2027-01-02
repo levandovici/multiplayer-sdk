@@ -33,7 +33,7 @@ namespace Michitai.Multiplayer.Logic
         [JsonIgnore] public bool ShouldBackoff => HttpStatusCode == 429 || HttpStatusCode == 503;
     }
 
-    /// <summary>Minimal participant-scoped status returned by POST /module/dvs action=platform_status.</summary>
+    /// <summary>Minimal participant-scoped status returned by POST /api/module/dvs action=platform_status.</summary>
     public sealed class PlatformDvsStatusResponse : ApiResponse
     {
         [JsonPropertyName("code")] public string? Code { get; set; }
@@ -63,7 +63,7 @@ namespace Michitai.Multiplayer.Logic
             => _client.GetCapabilitiesAsync(ct);
 
         public Task<LogicResponse> QueryAsync(string playerToken, string name, int contract, object? input = null, CancellationToken ct = default)
-            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/query"), new
+            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/api/module/logic/query"), new
             {
                 name,
                 contract,
@@ -90,11 +90,11 @@ namespace Michitai.Multiplayer.Logic
             {
                 body["expected"] = expected;
             }
-            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/command"), body, ct, playerToken);
+            return _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/api/module/logic/command"), body, ct, playerToken);
         }
 
         public Task<LogicResponse> StatusAsync(string playerToken, string operationId, CancellationToken ct = default)
-            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/module/logic/status"), new
+            => _client.Send<LogicResponse>(HttpMethod.Post, _client.Url("/api/module/logic/status"), new
             {
                 operation_id = operationId
             }, ct, playerToken);
@@ -104,7 +104,7 @@ namespace Michitai.Multiplayer.Logic
             string matchId,
             string environment = "production",
             CancellationToken ct = default)
-            => _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("/module/dvs"), new
+            => _client.Send<PlatformDvsStatusResponse>(HttpMethod.Post, _client.Url("/api/module/dvs"), new
             {
                 action = "platform_status",
                 match_id = matchId,

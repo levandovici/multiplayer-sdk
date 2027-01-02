@@ -31,15 +31,15 @@ Only the newest release of each SDK is supported. All older SDK releases are **n
 
 | SDK | Supported version | Status | Notes |
 | --- | --- | --- | --- |
-| Unity | `2.1.0` | Supported | Targets `/api/core/`, `/api/module/`, and `/module/` routes |
-| .NET | `2.1.0` | Supported | Targets `/api/core/`, `/api/module/`, and `/module/` routes |
-| Java | `2.1.0` | Supported | Targets `/api/core/`, `/api/module/`, and `/module/` routes |
-| Python | `2.1.0` | Supported | Targets `/api/core/`, `/api/module/`, and `/module/` routes |
-| C++ (incl. Unreal preview) | `2.1.0` | Supported | Targets `/api/core/`, `/api/module/`, and `/module/` routes |
-| JavaScript | `2.1.0` | Supported | Distributed via [api.michitai.com/platform/javascript/](https://api.michitai.com/platform/javascript/) (no mirror in this repo) |
-| MNS Unity | `1.0.0-alpha.2` | Supported (preview) | Independent Android notification preview |
+| Unity | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
+| .NET | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
+| Java | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
+| Python | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
+| C++ (incl. Unreal preview) | `2.1.1` | Supported | Targets unified `/api/core/` and `/api/module/` routes |
+| JavaScript | `2.1.1` | Supported | Distributed via [api.michitai.com/platform/javascript/](https://api.michitai.com/platform/javascript/) (no mirror in this repo) |
+| MNS Unity | `1.0.0-alpha.3` | Supported (preview) | Independent Android notification preview (`/api/module/mns/v1/devices/`) |
 
-All earlier releases — including `2.0.1-alpha.1`, `2.0.0`, all `1.x` releases, and MNS Unity `1.0.0-alpha.1` — are **no longer supported**. Versioned archives and SHA-256 checksums are published at [api.michitai.com/api/#sdk-versions](https://api.michitai.com/api/#sdk-versions).
+All earlier releases — including `2.1.0`, `2.0.1-alpha.1`, `2.0.0`, all `1.x` releases, and MNS Unity `1.0.0-alpha.1`/`1.0.0-alpha.2` — are **no longer supported**. Versioned archives and SHA-256 checksums are published at [api.michitai.com/api/#sdk-versions](https://api.michitai.com/api/#sdk-versions).
 
 ## Feature overview
 
@@ -71,12 +71,12 @@ multiplayer-sdk/
 
 | SDK | Current version | Runtime / toolchain | Distribution model | Notes |
 | --- | --- | --- | --- | --- |
-| [Unity](unity/) | `2.1.0` | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, includes DVS, Steam, Google Play, and realtime support |
-| [.NET](dotnet/) | `2.1.0` | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
-| [Java](java/) | `2.1.0` | Java 11+, Maven | Locally built Maven artifact (`2.1.0`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
-| [Python](python/) | `2.1.0` | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
-| [C++](cpp/) | `2.1.0` | C++17 compiler, CMake 3.20+ | CMake static library target | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
-| [MNS Unity](mns-unity/) | `1.0.0-alpha.2` | Unity 6 + Android | Source scripts copied into `Assets` | `MICHITAI.MNS` Android push/notification preview (`1.0.0-alpha.2`) with REST fallback; see [mns-unity/README.md](mns-unity/README.md) |
+| [Unity](unity/) | `2.1.1` | Unity `6000.4.0f1` (project version) | Source scripts copied into `Assets` | Uses `JsonUtility`, includes DVS, Steam, Google Play, and realtime support |
+| [.NET](dotnet/) | `2.1.1` | .NET 8 SDK | Source-based C# SDK | Uses `System.Text.Json`; suitable for console, server, desktop, and tools |
+| [Java](java/) | `2.1.1` | Java 11+, Maven | Locally built Maven artifact (`2.1.1`) | Uses Jackson and `java.net.http`; includes a local mock-server test harness |
+| [Python](python/) | `2.1.1` | Python 3.9+ | pip-installable package | Core uses `requests`; realtime requires the `websockets` extra |
+| [C++](cpp/) | `2.1.1` | C++17 compiler, CMake 3.20+ | CMake static library target | Uses pinned `nlohmann_json`, `cpr`, libcurl, and platform sockets |
+| [MNS Unity](mns-unity/) | `1.0.0-alpha.3` | Unity 6 + Android | Source scripts copied into `Assets` | `MICHITAI.MNS` Android push/notification preview (`1.0.0-alpha.3`) with REST fallback; see [mns-unity/README.md](mns-unity/README.md) |
 
 Core REST APIs and the realtime transport are implemented across the five game SDKs. The repository also contains analytics, cloud saves, LiveOps, growth, and regional routing APIs, with availability varying by language. Check each SDK source and guide for its current coverage. Provider sign-in endpoints are available in all SDKs; native helpers for minting provider credentials differ by platform. Steam client helpers are included for Unity, .NET, and C++. Google Play Games and Play Integrity native bridges are included for Unity Android. DVS is currently implemented in the Unity SDK. MNS Unity is a separate Android notification preview and does not change the five-SDK multiplayer surface.
 
@@ -295,7 +295,7 @@ After installing to the local Maven repository, depend on:
 <dependency>
   <groupId>com.michitai</groupId>
   <artifactId>multiplayer</artifactId>
-  <version>2.1.0</version>
+  <version>2.1.1</version>
 </dependency>
 ```
 

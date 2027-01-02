@@ -9,7 +9,7 @@ from .._serialization import to_jsonable
 from ..client import Client
 from .models import PlayerSaveResponse
 
-SAVES = "/module/saves"
+SAVES = "/api/module/saves"
 MIN_SLOT = 0
 MAX_SLOT = 7
 

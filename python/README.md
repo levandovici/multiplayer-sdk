@@ -6,7 +6,7 @@ server time sync and realtime (WebSocket) updates.
 
 ## Install
 
-Download the latest supported versioned ZIP (for example `python-SDK-2.1.0.zip`) from the [Python SDK page](https://api.michitai.com/platform/python/)
+Download the latest supported versioned ZIP (for example `python-SDK-2.1.1.zip`) from the [Python SDK page](https://api.michitai.com/platform/python/)
 and extract it next to your game code, or install this directory with pip. Only the newest release is supported; older versions are no longer supported:
 
 ```bash
@@ -64,9 +64,9 @@ if supports_route_capability(resolution, "discovery_v2"):
 | `client.leaderboard` | `core/leaderboard.php` | ranked queries on player-data fields |
 | `client.games` | `core/game_players.php/list`, `core/game_data.php/game/*` | list all players, get/update global game data |
 | `client.time` | `core/time.php` | server UTC time, optional offset |
-| `client.analytics` | `core/capabilities.php`, `/module/analytics/batch` | explicit memory-only gameplay analytics batching |
-| `client.saves` | `/module/saves/*` | conditional player cloud saves with explicit version conflicts |
-| `client.liveops` / `client.growth` | `/module/liveops/*`, `/module/growth/*` | config/events, campaigns, rewards, referrals |
+| `client.analytics` | `core/capabilities.php`, `/api/module/analytics/batch` | explicit memory-only gameplay analytics batching |
+| `client.saves` | `/api/module/saves/*` | conditional player cloud saves with explicit version conflicts |
+| `client.liveops` / `client.growth` | `/api/module/liveops/*`, `/api/module/growth/*` | config/events, campaigns, rewards, referrals |
 | `Realtime` | `module/realtime.php/token` + `module/realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
 All responses are dataclasses extending `ApiResponse` — check `response.success`,

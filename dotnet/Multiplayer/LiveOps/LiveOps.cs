@@ -13,7 +13,7 @@ namespace Michitai.Multiplayer.LiveOps
     /// </summary>
     public static class LiveOps
     {
-        private const string Endpoint = "/module/liveops";
+        private const string Endpoint = "/api/module/liveops";
 
         private static string Env(string? environment) => string.IsNullOrEmpty(environment) ? "production" : environment!;
         private static string Q(string value) => Uri.EscapeDataString(value);

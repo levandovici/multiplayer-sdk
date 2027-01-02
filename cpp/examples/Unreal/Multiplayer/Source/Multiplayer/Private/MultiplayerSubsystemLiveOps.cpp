@@ -116,7 +116,7 @@ void UMultiplayerSubsystem::FetchLiveOpsConfig(const FString& Environment, int32
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/module/liveops/config"), LiveOpsEnvironment(Environment), Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/api/module/liveops/config"), LiveOpsEnvironment(Environment), Revision),
 		FString(), FString(), Headers,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -171,7 +171,7 @@ void UMultiplayerSubsystem::GetLiveOpsConfig(const FString& Environment, bool bU
 	{
 		Headers.Add(TEXT("If-None-Match"), Etag);
 	}
-	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/module/liveops/config"), Env, Revision),
+	SendWithHeaders(TEXT("GET"), LiveOpsReadEndpoint(TEXT("/api/module/liveops/config"), Env, Revision),
 		FString(), FString(), Headers,
 		[this, Key, bHasEntry, CachedBody, CachedEtag, OnComplete](const FMultiplayerResponse& Response) mutable
 		{
@@ -373,7 +373,7 @@ void UMultiplayerSubsystem::InvalidateLiveOpsCache(const FString& Resource, cons
 void UMultiplayerSubsystem::GetPlayerCampaigns(const FString& PlayerToken, const FString& Environment,
 	TFunction<void(const FMultiplayerCampaignsResult&)> OnComplete)
 {
-	const FString Endpoint = TEXT("/module/liveops/player/campaigns?environment=") + LiveOpsUrlEncode(LiveOpsEnvironment(Environment));
+	const FString Endpoint = TEXT("/api/module/liveops/player/campaigns?environment=") + LiveOpsUrlEncode(LiveOpsEnvironment(Environment));
 	Send(TEXT("GET"), Endpoint, FString(), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -391,7 +391,7 @@ void UMultiplayerSubsystem::GetPlayerCampaigns(const FString& PlayerToken, const
 void UMultiplayerSubsystem::TriggerCampaign(const FString& PlayerToken, const FString& CampaignId, const FString& Environment,
 	TFunction<void(const FMultiplayerCampaignTriggerResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("/module/liveops/player/campaigns/trigger"),
+	Send(TEXT("POST"), TEXT("/api/module/liveops/player/campaigns/trigger"),
 		MichitaiMultiplayerLiveOpsJson::SerializeCampaignTrigger(CampaignId, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -409,7 +409,7 @@ void UMultiplayerSubsystem::TriggerCampaign(const FString& PlayerToken, const FS
 void UMultiplayerSubsystem::SetCampaignOptOut(const FString& PlayerToken, bool bOptOut,
 	TFunction<void(const FMultiplayerOptOutResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("/module/liveops/player/campaigns/optout"),
+	Send(TEXT("POST"), TEXT("/api/module/liveops/player/campaigns/optout"),
 		MichitaiMultiplayerLiveOpsJson::SerializeCampaignOptOut(bOptOut), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -427,7 +427,7 @@ void UMultiplayerSubsystem::SetCampaignOptOut(const FString& PlayerToken, bool b
 void UMultiplayerSubsystem::ClaimReward(const FString& PlayerToken, const FString& RewardId, const FString& Environment,
 	TFunction<void(const FMultiplayerRewardClaimResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("/module/liveops/rewards/") + LiveOpsUrlEncode(RewardId) + TEXT("/claim"),
+	Send(TEXT("POST"), TEXT("/api/module/liveops/rewards/") + LiveOpsUrlEncode(RewardId) + TEXT("/claim"),
 		MichitaiMultiplayerLiveOpsJson::SerializeEnvironmentOnly(Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -445,7 +445,7 @@ void UMultiplayerSubsystem::ClaimReward(const FString& PlayerToken, const FStrin
 void UMultiplayerSubsystem::MintReferralCode(const FString& PlayerToken, const FString& ProgramId, const FString& Environment,
 	TFunction<void(const FMultiplayerReferralCodeResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("/module/growth/codes"),
+	Send(TEXT("POST"), TEXT("/api/module/growth/codes"),
 		MichitaiMultiplayerLiveOpsJson::SerializeReferralCodeMint(ProgramId, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
@@ -463,7 +463,7 @@ void UMultiplayerSubsystem::MintReferralCode(const FString& PlayerToken, const F
 void UMultiplayerSubsystem::ClaimReferral(const FString& PlayerToken, const FString& Code, const FString& Environment,
 	TFunction<void(const FMultiplayerReferralClaimResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("/module/growth/referrals"),
+	Send(TEXT("POST"), TEXT("/api/module/growth/referrals"),
 		MichitaiMultiplayerLiveOpsJson::SerializeReferralClaim(Code, Environment), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
