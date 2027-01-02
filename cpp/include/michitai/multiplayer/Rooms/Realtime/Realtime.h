@@ -43,8 +43,8 @@ namespace realtime {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* RealtimeToken = "realtime.php/token";
-    constexpr const char* RealtimeResume = "realtime.php/resume";
+    constexpr const char* RealtimeToken = "module/realtime.php/token";
+    constexpr const char* RealtimeResume = "module/realtime.php/resume";
 }
 
 // ====================== ENUMS ======================
@@ -287,7 +287,7 @@ struct RealtimeRecoveryContext {
 
 /// Opt-in bounded realtime transport recovery configuration.
 ///
-/// Provide either the built-in scoped realtime.php/resume exchange
+/// Provide either the built-in scoped module/realtime.php/resume exchange
 /// (client, player token and resume token) or a custom callback receiving
 /// a RealtimeRecoveryContext. The first attempt is immediate; later attempts
 /// use exponential backoff bounded by maxDelayMs. The client pointer is
@@ -308,7 +308,7 @@ struct RealtimeRecovery {
     int maxDelayMs = DefaultMaxDelayMs;
     bool rebindUdp = true;
 
-    /// Create recovery backed by the built-in scoped realtime.php/resume exchange.
+    /// Create recovery backed by the built-in scoped module/realtime.php/resume exchange.
     static RealtimeRecovery withResumeExchange(Client& client, const std::string& playerToken,
                                                const std::string& resumeToken,
                                                int maxAttempts = DefaultMaxAttempts,

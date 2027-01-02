@@ -11,7 +11,7 @@ namespace time {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* Time = "time.php";
+    constexpr const char* Time = "core/time.php";
 }
 
 // ====================== TIME OFFSET ======================

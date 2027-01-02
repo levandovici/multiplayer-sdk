@@ -11,7 +11,7 @@ from .models import LeaderboardResponse
 
 T = TypeVar("T")
 
-LEADERBOARD = "leaderboard.php"
+LEADERBOARD = "core/leaderboard.php"
 
 
 class Leaderboard:

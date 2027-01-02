@@ -42,8 +42,8 @@ from ...operations import resolve_operation_id
 from .enums import RoomTargetPlayer
 from .models import RealtimeMessage, RealtimeServerInfo, SenderInfo, TokenResponse
 
-REALTIME_TOKEN = "realtime.php/token"
-REALTIME_RESUME = "realtime.php/resume"
+REALTIME_TOKEN = "module/realtime.php/token"
+REALTIME_RESUME = "module/realtime.php/resume"
 DEFAULT_REALTIME_WS_URL = "wss://realtime.michitai.com"
 DEFAULT_REALTIME_HTTP_URL = "https://realtime.michitai.com/"
 
@@ -144,7 +144,7 @@ class RealtimeRecovery:
     """Bounded scoped-credential recovery configuration.
 
     Supply either ``client`` + ``player_token`` + ``resume_token`` for the
-    built-in ``realtime.php/resume`` exchange, or a custom ``resume`` callback
+    built-in ``module/realtime.php/resume`` exchange, or a custom ``resume`` callback
     receiving :class:`RealtimeRecoveryContext`. Delays are milliseconds. The
     first reconnect attempt is immediate; later attempts use bounded
     exponential backoff. Credential, conflict and malformed-response failures

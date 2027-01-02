@@ -10,7 +10,7 @@
 
 namespace MichitaiMultiplayerJson
 {
-	/** Body of POST /api/game_players.php/register for a guest registration. */
+	/** Body of POST /api/core/game_players.php/register for a guest registration. */
 	MULTIPLAYER_API FString SerializeRegisterRequest(const FString& PlayerName);
 
 	/**
@@ -29,7 +29,7 @@ namespace MichitaiMultiplayerJson
 	/** Parses a heartbeat (or similarly shaped success/message) response. */
 	MULTIPLAYER_API FMultiplayerSimpleResult ParseSimpleResponse(const FString& Body, int32 HttpStatus);
 
-	/** Parses a time.php response. */
+	/** Parses a core/time.php response. */
 	MULTIPLAYER_API FMultiplayerTimeResult ParseTimeResponse(const FString& Body, int32 HttpStatus);
 
 	/** Parses the 202 durable batch receipt. */

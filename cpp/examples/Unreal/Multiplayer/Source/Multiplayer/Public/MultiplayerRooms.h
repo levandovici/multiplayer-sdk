@@ -19,7 +19,7 @@ enum class EMultiplayerRoomTarget : uint8
 	Specific UMETA(DisplayName = "specific")
 };
 
-/** Result of POST /api/game_room.php/create. */
+/** Result of POST /api/core/game_room.php/create. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomCreateResult
 {
@@ -35,7 +35,7 @@ struct MULTIPLAYER_API FMultiplayerRoomCreateResult
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") bool bRealtime = false;
 };
 
-/** Result of POST /api/game_room.php/{roomId}/join. */
+/** Result of POST /api/core/game_room.php/{roomId}/join. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomJoinResult
 {
@@ -48,7 +48,7 @@ struct MULTIPLAYER_API FMultiplayerRoomJoinResult
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") bool bIsHost = false;
 };
 
-/** Result of POST /api/game_room.php/leave and similarly shaped calls. */
+/** Result of POST /api/core/game_room.php/leave and similarly shaped calls. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomLeaveResult
 {
@@ -59,7 +59,7 @@ struct MULTIPLAYER_API FMultiplayerRoomLeaveResult
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") int32 HttpStatus = 0;
 };
 
-/** Result of GET /api/game_room.php/current — the room object stays raw JSON. */
+/** Result of GET /api/core/game_room.php/current — the room object stays raw JSON. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerCurrentRoomResult
 {
@@ -74,7 +74,7 @@ struct MULTIPLAYER_API FMultiplayerCurrentRoomResult
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") FString RoomJson;
 };
 
-/** One player update delivered by POST /api/game_room.php/updates/poll. */
+/** One player update delivered by POST /api/core/game_room.php/updates/poll. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomUpdate
 {
@@ -88,7 +88,7 @@ struct MULTIPLAYER_API FMultiplayerRoomUpdate
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") FString CreatedAt;
 };
 
-/** Result of POST /api/game_room.php/updates. */
+/** Result of POST /api/core/game_room.php/updates. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomUpdatesResult
 {
@@ -103,7 +103,7 @@ struct MULTIPLAYER_API FMultiplayerRoomUpdatesResult
 	UPROPERTY(BlueprintReadOnly, Category = "Multiplayer") TArray<int32> TargetPlayerIds;
 };
 
-/** Result of POST /api/game_room.php/updates/poll. */
+/** Result of POST /api/core/game_room.php/updates/poll. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRoomPollResult
 {

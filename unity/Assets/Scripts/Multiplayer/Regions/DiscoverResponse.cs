@@ -81,7 +81,7 @@ namespace Michitai.Multiplayer.Regions
     }
 
     /// <summary>
-    /// Result of POST discover.php with X-Api-Token — the node a game is pinned to.
+    /// Result of POST core/discover.php with X-Api-Token — the node a game is pinned to.
     /// Field names mirror the JSON wire format for JsonUtility.
     /// </summary>
     [System.Serializable]

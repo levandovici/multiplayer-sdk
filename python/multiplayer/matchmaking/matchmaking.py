@@ -26,18 +26,18 @@ from .models import (
 T = TypeVar("T")
 
 # Endpoints
-MATCHMAKING_LIST = "matchmaking.php/list"
-MATCHMAKING_CREATE = "matchmaking.php/create"
-MATCHMAKING_CURRENT = "matchmaking.php/current"
-MATCHMAKING_JOIN = "matchmaking.php/{matchmaking_id}/join"
-MATCHMAKING_LEAVE = "matchmaking.php/leave"
-MATCHMAKING_PLAYERS = "matchmaking.php/players"
-MATCHMAKING_HEARTBEAT = "matchmaking.php/heartbeat"
-MATCHMAKING_REMOVE = "matchmaking.php/remove"
-MATCHMAKING_START = "matchmaking.php/start"
-MATCHMAKING_STOP = "matchmaking.php/stop"
-MATCHMAKING_KICK = "matchmaking.php/kick"
-MATCHMAKING_PASSWORD = "matchmaking.php/password"
+MATCHMAKING_LIST = "core/matchmaking.php/list"
+MATCHMAKING_CREATE = "core/matchmaking.php/create"
+MATCHMAKING_CURRENT = "core/matchmaking.php/current"
+MATCHMAKING_JOIN = "core/matchmaking.php/{matchmaking_id}/join"
+MATCHMAKING_LEAVE = "core/matchmaking.php/leave"
+MATCHMAKING_PLAYERS = "core/matchmaking.php/players"
+MATCHMAKING_HEARTBEAT = "core/matchmaking.php/heartbeat"
+MATCHMAKING_REMOVE = "core/matchmaking.php/remove"
+MATCHMAKING_START = "core/matchmaking.php/start"
+MATCHMAKING_STOP = "core/matchmaking.php/stop"
+MATCHMAKING_KICK = "core/matchmaking.php/kick"
+MATCHMAKING_PASSWORD = "core/matchmaking.php/password"
 
 
 class Matchmaking:

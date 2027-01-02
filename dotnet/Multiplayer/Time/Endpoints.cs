@@ -8,6 +8,6 @@ namespace Michitai.Multiplayer.Time
 {
     internal static class Endpoints
     {
-        public const string Time = "time.php";
+        public const string Time = "core/time.php";
     }
 }

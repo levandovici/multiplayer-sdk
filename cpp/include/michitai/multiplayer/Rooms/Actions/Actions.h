@@ -16,10 +16,10 @@ namespace actions {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* GameRoomActions = "game_room.php/actions";
-    constexpr const char* GameRoomActionsPoll = "game_room.php/actions/poll";
-    constexpr const char* GameRoomActionsPending = "game_room.php/actions/pending";
-    constexpr const char* GameRoomActionComplete = "game_room.php/actions/{0}/complete";
+    constexpr const char* GameRoomActions = "core/game_room.php/actions";
+    constexpr const char* GameRoomActionsPoll = "core/game_room.php/actions/poll";
+    constexpr const char* GameRoomActionsPending = "core/game_room.php/actions/pending";
+    constexpr const char* GameRoomActionComplete = "core/game_room.php/actions/{0}/complete";
 }
 
 // ====================== ENUMS ======================

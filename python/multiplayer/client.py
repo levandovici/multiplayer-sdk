@@ -123,26 +123,26 @@ class Client:
 
     def capabilities(self) -> JsonResponse:
         """Probe optional features advertised by the authenticated game home. Older homes may return 404."""
-        return self.send("GET", self.url("capabilities.php"), None, JsonResponse)
+        return self.send("GET", self.url("core/capabilities.php"), None, JsonResponse)
 
     def get_room_state_checkpoint(self, player_token: str) -> JsonResponse:
-        return self.send("GET", self.url("game_room.php/state/checkpoint"), None, JsonResponse,
+        return self.send("GET", self.url("core/game_room.php/state/checkpoint"), None, JsonResponse,
                          player_token=player_token)
 
     def save_room_state_checkpoint(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("game_room.php/state/checkpoint"), body, JsonResponse,
+        return self.send("POST", self.url("core/game_room.php/state/checkpoint"), body, JsonResponse,
                          player_token=player_token)
 
     def create_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("net.php/create"), body, JsonResponse,
+        return self.send("POST", self.url("module/net.php/create"), body, JsonResponse,
                          player_token=player_token)
 
     def join_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("net.php/join"), body, JsonResponse,
+        return self.send("POST", self.url("module/net.php/join"), body, JsonResponse,
                          player_token=player_token)
 
     def issue_mre_connect_ticket(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("net.php/ticket"), body, JsonResponse,
+        return self.send("POST", self.url("module/net.php/ticket"), body, JsonResponse,
                          player_token=player_token)
 
     # Central only. Never ship the private token in a game.

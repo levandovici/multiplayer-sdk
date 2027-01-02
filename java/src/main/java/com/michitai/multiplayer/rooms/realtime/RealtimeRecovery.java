@@ -5,7 +5,7 @@ import com.michitai.multiplayer.Client;
 /**
  * Opt-in bounded realtime transport recovery configuration.
  *
- * Provide either the built-in scoped realtime.php/resume exchange
+ * Provide either the built-in scoped module/realtime.php/resume exchange
  * (client, player token and resume token) or a custom callback receiving
  * a {@link RealtimeRecoveryContext}. The first attempt is immediate; later
  * attempts use exponential backoff bounded by maxDelayMs. Credential,
@@ -37,7 +37,7 @@ public class RealtimeRecovery {
     private final boolean rebindUdp;
 
     /**
-     * Create recovery backed by the built-in scoped realtime.php/resume exchange.
+     * Create recovery backed by the built-in scoped module/realtime.php/resume exchange.
      */
     public RealtimeRecovery(Client client, String playerToken, String resumeToken) {
         this(client, playerToken, resumeToken, DEFAULT_MAX_ATTEMPTS, DEFAULT_BASE_DELAY_MS,
@@ -45,7 +45,7 @@ public class RealtimeRecovery {
     }
 
     /**
-     * Create recovery backed by the built-in scoped realtime.php/resume exchange.
+     * Create recovery backed by the built-in scoped module/realtime.php/resume exchange.
      */
     public RealtimeRecovery(Client client, String playerToken, String resumeToken,
                             int maxAttempts, int baseDelayMs, int maxDelayMs, boolean rebindUdp) {

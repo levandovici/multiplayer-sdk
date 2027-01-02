@@ -43,7 +43,7 @@ void UMultiplayerSubsystem::EnterMre(const FString& Player, const FString& Regio
     }
     const TWeakObjectPtr<UMultiplayerSubsystem> Weak(this);
     const FString HomeUrl = BaseUrl, GameKey = ApiToken;
-    Send(TEXT("GET"), TEXT("capabilities.php"), {}, {},
+    Send(TEXT("GET"), TEXT("core/capabilities.php"), {}, {},
         [Weak, Player, Region, Operation, RoomId, bTcpTls, HomeUrl, GameKey, Complete = MoveTemp(Complete)](const FMultiplayerResponse& Caps) mutable
     {
         if (!Weak.IsValid()) return;
@@ -65,7 +65,7 @@ void UMultiplayerSubsystem::EnterMre(const FString& Player, const FString& Regio
         if (!RoomId.IsEmpty()) Writer->WriteValue(TEXT("room_id"), RoomId);
         Writer->WriteObjectEnd();
         Writer->Close();
-        Weak->Send(TEXT("POST"), RoomId.IsEmpty() ? TEXT("net.php/create") : TEXT("net.php/join"), Body, Player, MoveTemp(Complete));
+        Weak->Send(TEXT("POST"), RoomId.IsEmpty() ? TEXT("module/net.php/create") : TEXT("module/net.php/join"), Body, Player, MoveTemp(Complete));
     });
 }
 
@@ -79,7 +79,7 @@ void UMultiplayerSubsystem::TicketMre(const FString& Player, const FString& Room
     Writer->WriteValue(TEXT("epoch"), Epoch);
     Writer->WriteObjectEnd();
     Writer->Close();
-    Send(TEXT("POST"), TEXT("net.php/ticket"), Body, Player, MoveTemp(Complete));
+    Send(TEXT("POST"), TEXT("module/net.php/ticket"), Body, Player, MoveTemp(Complete));
 }
 
 TOptional<bool> UMultiplayerMre::SelectTcp(FMultiplayerMrePaths Allowed, TConstArrayView<FMultiplayerMrePaths> Party,

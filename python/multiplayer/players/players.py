@@ -25,18 +25,18 @@ from .models import (
 T = TypeVar("T")
 
 # Endpoints
-GAME_PLAYERS_REGISTER = "game_players.php/register"
-GAME_PLAYERS_LOGIN = "game_players.php/login"
-GAME_PLAYERS_HEARTBEAT = "game_players.php/heartbeat"
-GAME_PLAYERS_LOGOUT = "game_players.php/logout"
-GAME_PLAYERS_RENAME = "game_players.php/rename"
-GAME_PLAYERS_ROTATE = "game_players.php/rotate"
-GAME_PLAYERS_DELETE = "game_players.php/delete"
-GAME_PLAYERS_RESTORE = "game_players.php/restore"
-GAME_PLAYERS_BAN = "game_players.php/ban"
-GAME_PLAYERS_UNBAN = "game_players.php/unban"
-GAME_DATA_PLAYER_GET = "game_data.php/player/get"
-GAME_DATA_PLAYER_UPDATE = "game_data.php/player/update"
+GAME_PLAYERS_REGISTER = "core/game_players.php/register"
+GAME_PLAYERS_LOGIN = "core/game_players.php/login"
+GAME_PLAYERS_HEARTBEAT = "core/game_players.php/heartbeat"
+GAME_PLAYERS_LOGOUT = "core/game_players.php/logout"
+GAME_PLAYERS_RENAME = "core/game_players.php/rename"
+GAME_PLAYERS_ROTATE = "core/game_players.php/rotate"
+GAME_PLAYERS_DELETE = "core/game_players.php/delete"
+GAME_PLAYERS_RESTORE = "core/game_players.php/restore"
+GAME_PLAYERS_BAN = "core/game_players.php/ban"
+GAME_PLAYERS_UNBAN = "core/game_players.php/unban"
+GAME_DATA_PLAYER_GET = "core/game_data.php/player/get"
+GAME_DATA_PLAYER_UPDATE = "core/game_data.php/player/update"
 
 
 class Players:

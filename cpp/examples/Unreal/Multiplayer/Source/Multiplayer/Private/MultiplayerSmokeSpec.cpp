@@ -267,7 +267,7 @@ void FMultiplayerWireSpec::Define()
 				};
 
 				// step 1: server time
-				Send(TEXT("GET"), TEXT("time.php"), FString(), FString(),
+				Send(TEXT("GET"), TEXT("core/time.php"), FString(), FString(),
 					[State, Send, Fail, Done, StubBase](const FMultiplayerResponse& TimeResponse) mutable
 					{
 						UE_LOG(LogTemp, Display, TEXT("MPSPEC step1 time: status=%d err=%d len=%d"), TimeResponse.HttpStatus, TimeResponse.bTransportError ? 1 : 0, TimeResponse.Body.Len());
@@ -279,7 +279,7 @@ void FMultiplayerWireSpec::Define()
 						}
 
 						// step 2: guest registration
-						Send(TEXT("POST"), TEXT("game_players.php/register"),
+						Send(TEXT("POST"), TEXT("core/game_players.php/register"),
 							MichitaiMultiplayerJson::SerializeRegisterRequest(TEXT("UeTester")), FString(),
 							[State, Send, Fail, Done, StubBase](const FMultiplayerResponse& RegisterResponse) mutable
 							{
@@ -294,7 +294,7 @@ void FMultiplayerWireSpec::Define()
 								State->PlayerToken = Registered.PlayerToken;
 
 								// step 3: authenticate the token
-								Send(TEXT("PUT"), TEXT("game_players.php/login"), FString(), State->PlayerToken,
+								Send(TEXT("PUT"), TEXT("core/game_players.php/login"), FString(), State->PlayerToken,
 									[State, Send, Fail, Done, StubBase](const FMultiplayerResponse& LoginResponse) mutable
 									{
 										UE_LOG(LogTemp, Display, TEXT("MPSPEC step3 login: status=%d len=%d"), LoginResponse.HttpStatus, LoginResponse.Body.Len());

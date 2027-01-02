@@ -8,7 +8,7 @@ namespace Michitai.Multiplayer.Regions
 {
     internal static class Endpoints
     {
-        public const string Discover = "discover.php";
-        public const string Route = "route.php";
+        public const string Discover = "core/discover.php";
+        public const string Route = "core/route.php";
     }
 }

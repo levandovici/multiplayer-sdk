@@ -445,7 +445,7 @@ public class RealtimeRecoveryTests {
     private static void testResumeHeaderTransport(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] low-level resume header transport");
 
-        api.when("realtime.php/resume",
+        api.when("module/realtime.php/resume",
             "{\"success\":true,\"token\":\"conn-1\",\"resume_token\":\"res-1\",\"resume_expires_in\":600,"
             + "\"resume_expires_at\":\"2026-12-13T00:00:00Z\","
             + "\"realtime_server\":{\"host\":\"127.0.0.1\",\"port\":9000,\"protocol\":\"ws\",\"udp_port\":9001}}");
@@ -460,7 +460,7 @@ public class RealtimeRecoveryTests {
         eq(9001, res.getRealtimeServer().getUdpPort(), "resume relay udp port parsed");
         eq(200, res.getHttpStatus(), "resume http status recorded");
 
-        RecordedRequest rec = api.lastRequest("realtime.php/resume");
+        RecordedRequest rec = api.lastRequest("module/realtime.php/resume");
         eq("POST", rec.method, "resume uses POST");
         eq("player-secret", rec.headers.get("x-game-player-token"), "resume player token header");
         eq("resume-secret", rec.headers.get("x-realtime-resume-token"), "resume scoped token header");
@@ -470,14 +470,14 @@ public class RealtimeRecoveryTests {
     private static void testResumeErrorEvidence(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] resume typed error evidence");
 
-        api.whenStatus("realtime.php/resume", 401,
+        api.whenStatus("module/realtime.php/resume", 401,
             "{\"success\":false,\"error\":\"Invalid or expired realtime resume credential\",\"code\":\"invalid_resume_token\"}");
         TokenResponse res = Realtime.resume(client, "player-secret", "wrong");
         check(!res.isSuccess(), "invalid resume rejected");
         eq("invalid_resume_token", res.getCode(), "typed code parsed");
         eq(401, res.getHttpStatus(), "error http status recorded");
 
-        api.whenStatus("realtime.php/resume", 503,
+        api.whenStatus("module/realtime.php/resume", 503,
             "{\"success\":false,\"error\":\"The assigned game server is temporarily unavailable\",\"code\":\"target_unavailable\",\"retry_after\":1.5}");
         res = Realtime.resume(client, "player-secret", "resume-secret");
         eq("target_unavailable", res.getCode(), "transient typed code parsed");
@@ -491,7 +491,7 @@ public class RealtimeRecoveryTests {
         LoopbackRealtimeServer rt = new LoopbackRealtimeServer(false, true);
         MockApi api = new MockApi();
         try {
-            api.when("realtime.php/resume", resumeSuccessJson(rt));
+            api.when("module/realtime.php/resume", resumeSuccessJson(rt));
             Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
             RealtimeRecovery recovery = new RealtimeRecovery(client, "player-secret", "resume-secret",
                 5, 50, 500, true);
@@ -523,8 +523,8 @@ public class RealtimeRecoveryTests {
             check(!realtime.isRecovering(), "recovering flag clears after success");
             check(waitFor(realtime::isUdpConnected, 4000), "UDP rebound after recovery");
             check(rt.udpBindCount.get() > initialUdpBindDatagrams, "replacement UDP bind reached server");
-            check(api.hitCount("realtime.php/resume") >= 1, "resume endpoint hit");
-            RecordedRequest rec = api.lastRequest("realtime.php/resume");
+            check(api.hitCount("module/realtime.php/resume") >= 1, "resume endpoint hit");
+            RecordedRequest rec = api.lastRequest("module/realtime.php/resume");
             eq("resume-secret", rec.headers.get("x-realtime-resume-token"), "recovery resume uses scoped header");
             realtime.disconnect();
         } finally {
@@ -539,7 +539,7 @@ public class RealtimeRecoveryTests {
         LoopbackRealtimeServer rt = new LoopbackRealtimeServer(false, true);
         MockApi api = new MockApi();
         try {
-            api.whenStatus("realtime.php/resume", 401,
+            api.whenStatus("module/realtime.php/resume", 401,
                 "{\"success\":false,\"error\":\"Invalid or expired realtime resume credential\",\"code\":\"invalid_resume_token\"}");
             Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
             RealtimeRecovery recovery = new RealtimeRecovery(client, "player-secret", "bad-resume",
@@ -555,7 +555,7 @@ public class RealtimeRecoveryTests {
             check(failed, "recovery failure event fired");
             eq(0, probe.recoveredCount.get(), "no recovery success");
             eq(1, probe.failedAttempts, "terminal failure after exactly one attempt");
-            eq(1, api.hitCount("realtime.php/resume"), "only one resume exchange for terminal failure");
+            eq(1, api.hitCount("module/realtime.php/resume"), "only one resume exchange for terminal failure");
             check(probe.lastError != null && probe.lastError.isTerminal(), "terminal classification surfaced");
             eq("invalid_resume_token", probe.lastError != null ? probe.lastError.getCode() : null,
                 "typed terminal code surfaced");
@@ -574,7 +574,7 @@ public class RealtimeRecoveryTests {
         LoopbackRealtimeServer rt = new LoopbackRealtimeServer(false, true);
         MockApi api = new MockApi();
         try {
-            api.whenSequence("realtime.php/resume",
+            api.whenSequence("module/realtime.php/resume",
                 List.of(503, 200),
                 List.of(
                     "{\"success\":false,\"error\":\"The assigned game server is temporarily unavailable\",\"code\":\"target_unavailable\",\"retry_after\":0.2}",
@@ -591,7 +591,7 @@ public class RealtimeRecoveryTests {
 
             boolean recovered = waitFor(() -> probe.recoveredCount.get() > 0, 8000);
             check(recovered, "recovery succeeded after transient failure");
-            eq(2, api.hitCount("realtime.php/resume"), "two resume exchanges");
+            eq(2, api.hitCount("module/realtime.php/resume"), "two resume exchanges");
             check(probe.reconnectingCount.get() >= 2, "second reconnecting event fired");
             if (probe.delays.size() >= 2) {
                 check(probe.delays.get(1) >= 200, "retry_after paced second delay within cap (got "
@@ -612,7 +612,7 @@ public class RealtimeRecoveryTests {
         LoopbackRealtimeServer rt = new LoopbackRealtimeServer(false, true);
         MockApi api = new MockApi();
         try {
-            api.whenStatus("realtime.php/resume", 503,
+            api.whenStatus("module/realtime.php/resume", 503,
                 "{\"success\":false,\"error\":\"The assigned game server is temporarily unavailable\",\"code\":\"target_unavailable\"}");
             Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
             RealtimeRecovery recovery = new RealtimeRecovery(client, "player-secret", "resume-secret",
@@ -627,7 +627,7 @@ public class RealtimeRecoveryTests {
             boolean failed = waitFor(() -> probe.failedCount.get() > 0, 10000);
             check(failed, "recovery failure after budget exhaustion");
             eq(3, probe.failedAttempts, "exactly max attempts consumed");
-            eq(3, api.hitCount("realtime.php/resume"), "resume hit once per attempt");
+            eq(3, api.hitCount("module/realtime.php/resume"), "resume hit once per attempt");
             check(probe.lastError != null && !probe.lastError.isTerminal(), "transient failure stays non-terminal");
             eq(0, probe.recoveredCount.get(), "no recovery success on exhaustion");
             check(!realtime.isRecovering(), "recovering flag clears after exhaustion");
@@ -643,7 +643,7 @@ public class RealtimeRecoveryTests {
         LoopbackRealtimeServer rt = new LoopbackRealtimeServer(false, true);
         MockApi api = new MockApi();
         try {
-            api.whenStatus("realtime.php/resume", 503,
+            api.whenStatus("module/realtime.php/resume", 503,
                 "{\"success\":false,\"error\":\"The assigned game server is temporarily unavailable\",\"code\":\"target_unavailable\"}");
             Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
             RealtimeRecovery recovery = new RealtimeRecovery(client, "player-secret", "resume-secret",
@@ -662,7 +662,7 @@ public class RealtimeRecoveryTests {
             eq(0, probe.recoveredCount.get(), "no recovery after explicit disconnect");
             eq(0, probe.failedCount.get(), "cancelled recovery emits no failure event");
             check(!realtime.isRecovering(), "recovering flag clears after cancellation");
-            int hits = api.hitCount("realtime.php/resume");
+            int hits = api.hitCount("module/realtime.php/resume");
             check(hits <= 1, "no further resume exchanges after cancellation (got " + hits + ")");
         } finally {
             rt.close();
@@ -675,7 +675,7 @@ public class RealtimeRecoveryTests {
 
         MockApi api = new MockApi();
         try {
-            api.when("realtime.php/resume", "{\"success\":false}");
+            api.when("module/realtime.php/resume", "{\"success\":false}");
             Client client = new Client("PUB", "PRIV", api.baseUrl(), null);
             RealtimeRecovery recovery = new RealtimeRecovery(client, "player-secret", "resume-secret",
                 2, 30, 100, false);
@@ -687,7 +687,7 @@ public class RealtimeRecoveryTests {
             check(!realtime.connect("conn-token-same"), "initial connect fails");
             Thread.sleep(400);
             eq(0, probe.reconnectingCount.get(), "no reconnecting event for initial failure");
-            eq(0, api.hitCount("realtime.php/resume"), "no resume exchange for initial failure");
+            eq(0, api.hitCount("module/realtime.php/resume"), "no resume exchange for initial failure");
             check(!realtime.isRecovering(), "not recovering after initial failure");
         } finally {
             api.stop();
@@ -703,7 +703,7 @@ public class RealtimeRecoveryTests {
             // Coordinates point at a server that accepts but never sends connected.
             LoopbackRealtimeServer silent = new LoopbackRealtimeServer(true, false);
             try {
-                api.when("realtime.php/resume",
+                api.when("module/realtime.php/resume",
                     "{\"success\":true,\"token\":\"conn-token-same\",\"resume_token\":\"resume-token-same\","
                     + "\"realtime_server\":{\"host\":\"127.0.0.1\",\"port\":"
                     + silent.wsUrl().substring("ws://127.0.0.1:".length())

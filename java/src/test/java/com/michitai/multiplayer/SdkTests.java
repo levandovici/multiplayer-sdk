@@ -271,8 +271,8 @@ public class SdkTests {
         System.out.println("[TEST] URL construction");
 
         Client client = new Client("PUB", "PRIV", "http://localhost:9999/api", null);
-        eq("http://localhost:9999/api/game_data.php/game/get",
-            client.url("game_data.php/game/get"), "url() produces credential-free URL");
+        eq("http://localhost:9999/api/core/game_data.php/game/get",
+            client.url("core/game_data.php/game/get"), "url() produces credential-free URL");
         eq("http://localhost:9999/api/x?format=json",
             client.url("x", "&format=json"), "url() normalizes '&' extras to '?'");
         eq("http://localhost:9999/api/x?format=json",
@@ -310,7 +310,7 @@ public class SdkTests {
     private static void testRegisterPlayer(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] registerPlayer");
 
-        api.when("game_players.php/register",
+        api.when("core/game_players.php/register",
             "{\"success\":true,\"player_id\":42,\"private_key\":\"pk-abc\",\"player_name\":\"Tester\",\"game_id\":7}");
 
         Map<String, Object> data = new HashMap<>();
@@ -323,7 +323,7 @@ public class SdkTests {
         eq("Tester", res.getPlayerName(), "registerPlayer player_name");
         eq(7, res.getGameId(), "registerPlayer game_id");
 
-        RecordedRequest rec = api.lastRequest("game_players.php/register");
+        RecordedRequest rec = api.lastRequest("core/game_players.php/register");
         eq("POST", rec.method, "registerPlayer uses POST");
         eq("PUB", rec.headers.get("x-api-token"), "registerPlayer sends api_token header");
         check(rec.query == null || !rec.query.contains("api_token"),
@@ -336,28 +336,28 @@ public class SdkTests {
     private static void testProviderRestoreFlag(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] provider restore flag");
 
-        api.when("game_players.php/register",
+        api.when("core/game_players.php/register",
             "{\"success\":true,\"player_id\":42,\"private_key\":\"pk-restore\",\"player_name\":\"Tester\",\"game_id\":7}");
 
         Players.registerPlayerWithSteam(client, "steam-ticket", null, "Tester", null, null, true);
-        JsonNode body = parse(api.lastRequest("game_players.php/register").body);
+        JsonNode body = parse(api.lastRequest("core/game_players.php/register").body);
         eq("steam-ticket", body.get("steam_ticket").asText(), "steam restore body ticket");
         check(body.get("restore") != null && body.get("restore").asBoolean(), "steam restore flag serialized");
 
         Players.registerPlayerWithGoogle(client, "google-code", null, "Tester", null, null, true);
-        body = parse(api.lastRequest("game_players.php/register").body);
+        body = parse(api.lastRequest("core/game_players.php/register").body);
         eq("google-code", body.get("google_auth_code").asText(), "google restore body auth code");
         check(body.get("restore") != null && body.get("restore").asBoolean(), "google restore flag serialized");
 
         Players.registerPlayerWithSteam(client, "steam-ticket", null, "Tester", null);
-        body = parse(api.lastRequest("game_players.php/register").body);
+        body = parse(api.lastRequest("core/game_players.php/register").body);
         check(body.get("restore") != null && !body.get("restore").asBoolean(), "restore defaults to false");
     }
 
     private static void testGameDataTyped(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] getGameData typed deserialization");
 
-        api.when("game_data.php/game/get",
+        api.when("core/game_data.php/game/get",
             "{\"success\":true,\"type\":\"game\",\"game_id\":7," +
             "\"data\":{\"current_event\":\"SpringFestival\",\"version\":\"1.2.3\"}}");
 
@@ -369,7 +369,7 @@ public class SdkTests {
         eq("SpringFestival", res.getData().currentEvent, "getGameData typed data.currentEvent");
         eq("1.2.3", res.getData().version, "getGameData typed data.version");
 
-        RecordedRequest rec = api.lastRequest("game_data.php/game/get");
+        RecordedRequest rec = api.lastRequest("core/game_data.php/game/get");
         eq("GET", rec.method, "getGameData uses GET");
         eq("PUB", rec.headers.get("x-api-token"), "getGameData sends api_token header");
         check(rec.query == null || !rec.query.contains("api_token"),
@@ -379,7 +379,7 @@ public class SdkTests {
     private static void testPendingActionsTyped(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] getPendingActions typed deserialization");
 
-        api.when("game_room.php/actions/pending",
+        api.when("core/game_room.php/actions/pending",
             "{\"success\":true,\"actions\":[{" +
             "\"action_id\":\"a1\",\"player_id\":11,\"target_id\":0,\"player_name\":\"PlayerOne\"," +
             "\"is_host\":false,\"action_type\":\"player_ready\"," +
@@ -397,7 +397,7 @@ public class SdkTests {
         eq("player_ready", a.getActionType(), "pending action_type");
         eq(9, a.getRequestData().level, "pending typed request_data.level");
 
-        RecordedRequest rec = api.lastRequest("game_room.php/actions/pending");
+        RecordedRequest rec = api.lastRequest("core/game_room.php/actions/pending");
         eq("PT", rec.headers.get("x-game-player-token"), "getPendingActions sends player_token header");
         check(rec.query == null || !rec.query.contains("player_token"),
             "getPendingActions keeps token out of query");
@@ -406,7 +406,7 @@ public class SdkTests {
     private static void testPollActionsTyped(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] pollActions typed deserialization");
 
-        api.when("game_room.php/actions/poll",
+        api.when("core/game_room.php/actions/poll",
             "{\"success\":true,\"actions\":[{" +
             "\"action_id\":\"a2\",\"action_type\":\"player_ready\",\"is_host\":true,\"target_id\":22," +
             "\"status\":\"completed\",\"response_data\":{\"wins\":4}," +
@@ -427,7 +427,7 @@ public class SdkTests {
     private static void testPollUpdatesTyped(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] pollUpdates typed deserialization");
 
-        api.when("game_room.php/updates/poll",
+        api.when("core/game_room.php/updates/poll",
             "{\"success\":true,\"last_update\":\"u9\",\"updates\":[{" +
             "\"update_id\":\"u9\",\"from_player_id\":33,\"type\":\"game_start\"," +
             "\"data\":{\"level\":2},\"created_at\":\"2025-01-01T00:00:02Z\"}]}");
@@ -444,7 +444,7 @@ public class SdkTests {
         eq(2, u.getData().level, "update typed data.level");
         eq("2025-01-01T00:00:02Z", u.getCreatedAt(), "update created_at");
 
-        RecordedRequest rec = api.lastRequest("game_room.php/updates/poll");
+        RecordedRequest rec = api.lastRequest("core/game_room.php/updates/poll");
         eq("POST", rec.method, "pollUpdates uses POST");
         JsonNode body = parse(rec.body);
         eq("host", body.get("from_players").asText(), "pollUpdates body from_players=host");
@@ -453,13 +453,13 @@ public class SdkTests {
     private static void testBanPlayerWireValue(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] banPlayer enum + private token");
 
-        api.when("game_players.php/ban",
+        api.when("core/game_players.php/ban",
             "{\"success\":true,\"player_id\":11,\"ban_duration\":\"week\"}");
 
         PlayerBanResponse res = Players.banPlayer(client, 11, EBanTime.WEEK, "cheating");
         check(res.isSuccess(), "banPlayer success");
 
-        RecordedRequest rec = api.lastRequest("game_players.php/ban");
+        RecordedRequest rec = api.lastRequest("core/game_players.php/ban");
         eq("POST", rec.method, "banPlayer uses POST");
         eq("PUB", rec.headers.get("x-api-token"), "banPlayer sends api_token header");
         eq("PRIV", rec.headers.get("x-api-private-token"), "banPlayer sends private_token header");
@@ -474,13 +474,13 @@ public class SdkTests {
     private static void testErrorResponse(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] Error responses");
 
-        api.when("game_data.php/game/get", "{\"success\":false,\"error\":\"Invalid API token\"}");
+        api.when("core/game_data.php/game/get", "{\"success\":false,\"error\":\"Invalid API token\"}");
         GameDataResponse<?> res = Games.getGameData(client);
         check(!res.isSuccess(), "error response success=false");
         eq("Invalid API token", res.getError(), "error message preserved");
 
-        api.when("time.php", "this is not json");
-        SuccessResponse bad = client.get(client.url("time.php"), SuccessResponse.class);
+        api.when("core/time.php", "this is not json");
+        SuccessResponse bad = client.get(client.url("core/time.php"), SuccessResponse.class);
         check(!bad.isSuccess(), "garbage body -> success=false");
         eq("Failed to deserialize response", bad.getError(), "garbage body -> fallback error");
     }
@@ -508,13 +508,13 @@ public class SdkTests {
     private static void testSubmitActionRequest(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] submitAction request shape");
 
-        api.when("game_room.php/actions", "{\"success\":true,\"action_id\":\"a9\"}");
+        api.when("core/game_room.php/actions", "{\"success\":true,\"action_id\":\"a9\"}");
 
         SubmitAction<TestPlayerData> req =
             new SubmitAction<>(ERoomTargetPlayers.SPECIFIC, "trade", new TestPlayerData(), new int[]{7});
         Actions.submitAction(client, "PT", req);
 
-        RecordedRequest rec = api.lastRequest("game_room.php/actions");
+        RecordedRequest rec = api.lastRequest("core/game_room.php/actions");
         eq("POST", rec.method, "submitAction uses POST");
         eq("PT", rec.headers.get("x-game-player-token"), "submitAction sends player_token header");
         check(rec.query == null || !rec.query.contains("player_token"),
@@ -540,32 +540,32 @@ public class SdkTests {
         check(OperationIds.resolve(null) != null, "resolve generates when null");
 
         // registration carries an auto-generated operation_id by default
-        api.when("game_players.php/register",
+        api.when("core/game_players.php/register",
             "{\"success\":true,\"player_id\":42,\"private_key\":\"pk\",\"player_name\":\"T\",\"game_id\":7}");
         Players.registerPlayer(client, "T", null);
-        JsonNode body = parse(api.lastRequest("game_players.php/register").body);
+        JsonNode body = parse(api.lastRequest("core/game_players.php/register").body);
         check(body.get("operation_id") != null && body.get("operation_id").asText().matches("[A-Za-z0-9_-]{48}"),
             "register auto-generates operation_id");
 
         // explicit operation id passes through unchanged
         Players.registerPlayer(client, "T", null, "reg-op-explicit-00000000000000000000000000");
-        body = parse(api.lastRequest("game_players.php/register").body);
+        body = parse(api.lastRequest("core/game_players.php/register").body);
         eq("reg-op-explicit-00000000000000000000000000", body.get("operation_id").asText(),
             "register passes explicit operation_id");
 
         // room creation carries one too
-        api.when("game_room.php/create", "{\"success\":true,\"room_id\":\"r1\"}");
+        api.when("core/game_room.php/create", "{\"success\":true,\"room_id\":\"r1\"}");
         Rooms.createRoom(client, "PT", "room", 4, null, false, false, false, null, null, "room-op-1");
-        body = parse(api.lastRequest("game_room.php/create").body);
+        body = parse(api.lastRequest("core/game_room.php/create").body);
         eq("room-op-1", body.get("operation_id").asText(), "createRoom passes explicit operation_id");
 
         // action wrapper objects carry a stable id across the wire
-        api.when("game_room.php/actions", "{\"success\":true,\"action_id\":\"a9\"}");
+        api.when("core/game_room.php/actions", "{\"success\":true,\"action_id\":\"a9\"}");
         SubmitAction<SdkTests.TestPlayerData> act =
             new SubmitAction<>(ERoomTargetPlayers.ALL, "trade", null, null, "act-op-1");
         eq("act-op-1", act.getOperationId(), "SubmitAction keeps explicit id");
         Actions.submitAction(client, "PT", act);
-        body = parse(api.lastRequest("game_room.php/actions").body);
+        body = parse(api.lastRequest("core/game_room.php/actions").body);
         eq("act-op-1", body.get("operation_id").asText(), "submitAction passes wrapper operation_id");
 
         SubmitAction<SdkTests.TestPlayerData> actAuto = new SubmitAction<>(ERoomTargetPlayers.ALL, "trade", null);
@@ -573,18 +573,18 @@ public class SdkTests {
             "SubmitAction auto-generates id at construction");
 
         // bodyless legacy surfaces now carry the operation id body
-        api.when("matchmaking.php/start", "{\"success\":true,\"room_id\":\"r9\"}");
+        api.when("core/matchmaking.php/start", "{\"success\":true,\"room_id\":\"r9\"}");
         Matchmaking.startGameFromMatchmaking(client, "PT", "mm-start-op-1");
-        body = parse(api.lastRequest("matchmaking.php/start").body);
+        body = parse(api.lastRequest("core/matchmaking.php/start").body);
         eq("mm-start-op-1", body.get("operation_id").asText(), "matchmaking start passes explicit operation_id");
 
-        api.when("realtime.php/token", "{\"success\":true,\"realtime_token\":\"rt\"}");
+        api.when("module/realtime.php/token", "{\"success\":true,\"realtime_token\":\"rt\"}");
         Realtime.getToken(client, "PT", "rt-op-1");
-        body = parse(api.lastRequest("realtime.php/token").body);
+        body = parse(api.lastRequest("module/realtime.php/token").body);
         eq("rt-op-1", body.get("operation_id").asText(), "realtime token passes explicit operation_id");
 
         Realtime.getToken(client, "PT");
-        body = parse(api.lastRequest("realtime.php/token").body);
+        body = parse(api.lastRequest("module/realtime.php/token").body);
         check(body.get("operation_id") != null && body.get("operation_id").asText().matches("[A-Za-z0-9_-]{48}"),
             "realtime token auto-generates operation_id");
     }
@@ -634,8 +634,8 @@ public class SdkTests {
     private static void testTokenBudget(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] token budget headers");
 
-        api.when("time.php", "{\"success\":true,\"utc\":\"2026-12-14 00:00:00\",\"timestamp\":1,\"readable\":\"x\"}");
-        ServerTimeResponse response = client.get(client.url("time.php"), ServerTimeResponse.class);
+        api.when("core/time.php", "{\"success\":true,\"utc\":\"2026-12-14 00:00:00\",\"timestamp\":1,\"readable\":\"x\"}");
+        ServerTimeResponse response = client.get(client.url("core/time.php"), ServerTimeResponse.class);
         check(response.getTokenBudget() != null, "response token budget is populated");
         eq(98L, response.getTokenBudget().getRemaining(), "response developer remaining parsed");
         eq(41L, response.getTokenBudget().getPlayerDailyRemaining(), "response player daily remaining parsed");
@@ -653,7 +653,7 @@ public class SdkTests {
         System.out.println("[TEST] schema-one analytics wire contract");
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
@@ -670,8 +670,8 @@ public class SdkTests {
             eq(0, result.getDuplicates(), "analytics duplicate count");
             eq(0, analytics.getCount(), "analytics accepted batch removed");
 
-            eq(1, api.requests("capabilities.php").size(), "one capability probe");
-            RecordedRequest caps = api.requests("capabilities.php").get(0);
+            eq(1, api.requests("core/capabilities.php").size(), "one capability probe");
+            RecordedRequest caps = api.requests("core/capabilities.php").get(0);
             eq("GET", caps.method, "capability probe uses GET");
             check(!caps.headers.containsKey("x-game-player-token"), "capability probe remains game scoped");
             eq(1, api.requests("/module/analytics/batch").size(), "one analytics batch post");
@@ -706,16 +706,16 @@ public class SdkTests {
             Analytics analytics = client.getAnalytics();
             check(!analytics.initialize("PLAYER", false), "analytics no permission");
             check(!analytics.initialize("", true), "analytics no player token");
-            eq(0, api.requests("capabilities.php").size(), "no unauthorized capability probe");
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, false));
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 2, true));
-            api.queue("capabilities.php", 404, "{\"success\":false,\"error\":\"not_found\"}");
-            api.queue("capabilities.php", 500, "{\"success\":false,\"error\":\"unavailable\"}");
+            eq(0, api.requests("core/capabilities.php").size(), "no unauthorized capability probe");
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, false));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 2, true));
+            api.queue("core/capabilities.php", 404, "{\"success\":false,\"error\":\"not_found\"}");
+            api.queue("core/capabilities.php", 500, "{\"success\":false,\"error\":\"unavailable\"}");
             check(!analytics.initialize("PLAYER", true), "analytics absent feature refused");
             check(!analytics.initialize("PLAYER", true), "analytics schema two refused");
             check(!analytics.initialize("PLAYER", true), "analytics 404 older home refused");
             check(!analytics.initialize("PLAYER", true), "analytics unavailable probe refused");
-            eq(4, api.requests("capabilities.php").size(), "one probe per initialization outcome");
+            eq(4, api.requests("core/capabilities.php").size(), "one probe per initialization outcome");
             check(!analytics.isEnabled(), "analytics remains disabled");
         } finally {
             api.stop();
@@ -726,7 +726,7 @@ public class SdkTests {
         System.out.println("[TEST] analytics validation and capacity");
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(10, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(10, 65536, 1, true));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
             check(analytics.initialize("PLAYER", true), "analytics validation initialize");
@@ -754,7 +754,7 @@ public class SdkTests {
 
         MockApi tiny = new MockApi();
         try {
-            tiny.queue("capabilities.php", 200, capabilitiesJson(25, 80, 1, true));
+            tiny.queue("core/capabilities.php", 200, capabilitiesJson(25, 80, 1, true));
             Client tinyClient = analyticsClient(tiny);
             Analytics tinyAnalytics = tinyClient.getAnalytics();
             check(tinyAnalytics.initialize("PLAYER", true), "analytics byte fixture initialize");
@@ -769,7 +769,7 @@ public class SdkTests {
         System.out.println("[TEST] analytics pause and expiry");
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
@@ -797,7 +797,7 @@ public class SdkTests {
         System.out.println("[TEST] analytics ambiguous failure replay");
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 500, "{\"success\":false,\"error\":\"unavailable\"}");
             api.queue("/module/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(api);
@@ -821,7 +821,7 @@ public class SdkTests {
         System.out.println("[TEST] analytics malformed receipt and quota replay");
         MockApi malformedApi = new MockApi();
         try {
-            malformedApi.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            malformedApi.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             malformedApi.queue("/module/analytics/batch", 202, acceptedJson(0, 0));
             malformedApi.queue("/module/analytics/batch", 202, acceptedJson(1, 0));
             Client client = analyticsClient(malformedApi);
@@ -840,7 +840,7 @@ public class SdkTests {
 
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 429, analyticsErrorJson("token_quota_exceeded", 9));
             api.queue("/module/analytics/batch", 429, analyticsErrorJson("player_token_cap", 0));
             api.queue("/module/analytics/batch", 429, analyticsErrorJson("rate_limited", 3));
@@ -870,11 +870,11 @@ public class SdkTests {
         System.out.println("[TEST] analytics terminal responses");
         MockApi api = new MockApi();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 409, analyticsErrorJson("batch_conflict", 0));
             api.queue("/module/analytics/batch", 400, analyticsErrorJson("invalid_batch", 0));
             api.queue("/module/analytics/batch", 401, analyticsErrorJson("invalid_player_token", 0));
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 403, analyticsErrorJson("analytics_disabled", 0));
             Client client = analyticsClient(api);
             Analytics analytics = client.getAnalytics();
@@ -904,7 +904,7 @@ public class SdkTests {
         MockApi api = new MockApi();
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            api.queue("capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
+            api.queue("core/capabilities.php", 200, capabilitiesJson(25, 65536, 1, true));
             api.queue("/module/analytics/batch", 202, acceptedJson(1, 0));
             api.delay("/module/analytics/batch", 400);
             Client client = analyticsClient(api);
@@ -979,17 +979,17 @@ public class SdkTests {
     private static void testResolveGameDiscoveryV2(MockApi api, Client client) throws IOException {
         System.out.println("[TEST] discovery v2 resolution");
 
-        api.when("discover.php",
+        api.when("core/discover.php",
             "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}}");
         GameNodeResponse legacy = Regions.resolveGame(client, "PUB");
-        RecordedRequest rec = api.lastRequest("discover.php");
+        RecordedRequest rec = api.lastRequest("core/discover.php");
         eq("POST", rec.method, "legacy resolve uses POST");
         eq("PUB", rec.headers.get("x-api-token"), "legacy resolve sends key in header");
         eq("PUB", parse(rec.body).asText(), "legacy resolve preserves scalar body");
         check(legacy.getRouting() == null, "legacy resolve has no routing object");
         check(!legacy.supportsRouteCapability("discovery_v2"), "legacy resolve has no echoed capabilities");
 
-        api.when("discover.php",
+        api.when("core/discover.php",
             "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}," +
             "\"routing\":{\"version\":2,\"project_id\":42,\"allocation_revision\":7,\"expires_at\":\"2026-12-09T21:00:00Z\",\"mode\":\"compatibility\"," +
             "\"primary\":{\"type\":\"home\",\"region\":\"eu\",\"api_url\":\"https://eu.example/api\",\"realtime\":null,\"eligible\":true,\"reason\":\"compatibility_home\"}," +
@@ -997,7 +997,7 @@ public class SdkTests {
             "\"capabilities\":[\"discovery_v2\"]}}");
         GameNodeResponse resolved = Regions.resolveGame(client, "PUB", 2,
             List.of("TYPED_ERRORS", "discovery_v2", "discovery_v2", "bad chars"));
-        JsonNode body = parse(api.lastRequest("discover.php").body);
+        JsonNode body = parse(api.lastRequest("core/discover.php").body);
         eq(2, body.get("route_version").asInt(), "v2 resolve sends route_version");
         eq("typed_errors", body.get("capabilities").get(0).asText(), "v2 capabilities normalized");
         eq("discovery_v2", body.get("capabilities").get(1).asText(), "v2 capabilities deduplicated");
@@ -1011,18 +1011,18 @@ public class SdkTests {
         check(!resolved.supportsRouteCapability("typed_errors"), "unsupported echo not enabled");
 
         Regions.resolveGame(client, "PUB", 2);
-        body = parse(api.lastRequest("discover.php").body);
+        body = parse(api.lastRequest("core/discover.php").body);
         eq("discovery_v2", body.get("capabilities").get(0).asText(), "v2 default discovery capability declared");
         eq("route_refresh", body.get("capabilities").get(1).asText(), "v2 default refresh capability declared");
         eq(2, body.get("capabilities").size(), "v2 default capability count");
 
-        api.when("route.php",
+        api.when("core/route.php",
             "{\"success\":true,\"region\":\"eu\",\"node\":{\"region\":\"eu\",\"label\":\"Europe\",\"api_url\":\"https://eu.example/api\",\"realtime\":null}," +
             "\"routing\":{\"version\":2,\"project_id\":42,\"allocation_revision\":7,\"expires_at\":\"2026-12-09T21:00:00Z\",\"mode\":\"compatibility\"," +
             "\"primary\":{\"type\":\"home\",\"region\":\"eu\",\"eligible\":true},\"candidates\":[],\"capabilities\":[\"discovery_v2\",\"route_refresh\"]}," +
             "\"refresh\":{\"presented_allocation_revision\":7,\"status\":\"current\"}}");
         RouteRefreshResponse refreshed = Regions.refreshRoute(client, "PUB", 7);
-        RecordedRequest refreshRequest = api.lastRequest("route.php");
+        RecordedRequest refreshRequest = api.lastRequest("core/route.php");
         eq("POST", refreshRequest.method, "route refresh uses POST");
         eq("PUB", refreshRequest.headers.get("x-api-token"), "route refresh sends key in header");
         body = parse(refreshRequest.body);
@@ -1051,9 +1051,9 @@ public class SdkTests {
             client.dvs(Map.of("action", "progress"), "PLAYER");
             check("PLAYER".equals(api.lastRequest("/module/dvs").headers.get("x-game-player-token")), "DVS player");
             client.getRoomStateCheckpoint("PLAYER");
-            check("GET".equals(api.lastRequest("game_room.php/state/checkpoint").method), "checkpoint GET");
+            check("GET".equals(api.lastRequest("core/game_room.php/state/checkpoint").method), "checkpoint GET");
             client.issueMreConnectTicket("PLAYER", Map.of("room", "r"));
-            check("POST".equals(api.lastRequest("net.php/ticket").method), "MRE ticket POST");
+            check("POST".equals(api.lastRequest("module/net.php/ticket").method), "MRE ticket POST");
             client.manageDvsManifest(Map.of());
             check("PRIV".equals(api.lastRequest("/module/dvs/manifest").headers.get("x-api-private-token")), "manifest owner");
             testUrlConstruction();

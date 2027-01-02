@@ -13,7 +13,7 @@ void UMultiplayerSubsystem::CreateRoom(const FString& PlayerToken, const FString
 	TFunction<void(const FMultiplayerRoomCreateResult&)> OnComplete)
 {
 	const FString Body = SerializeRoomCreate(RoomName, MaxPlayers, bRealtime, bHostSwitch, OperationId);
-	Send(TEXT("POST"), TEXT("game_room.php/create"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("core/game_room.php/create"), Body, PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseRoomCreateResponse(Response.Body, Response.HttpStatus));
@@ -24,7 +24,7 @@ void UMultiplayerSubsystem::JoinRoom(const FString& PlayerToken, const FString& 
 	const FString& OperationId, TFunction<void(const FMultiplayerRoomJoinResult&)> OnComplete)
 {
 	const FString Body = SerializeRoomJoin(JoinToken, OperationId);
-	Send(TEXT("POST"), FString::Printf(TEXT("game_room.php/%s/join"), *RoomId), Body, PlayerToken,
+	Send(TEXT("POST"), FString::Printf(TEXT("core/game_room.php/%s/join"), *RoomId), Body, PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseRoomJoinResponse(Response.Body, Response.HttpStatus));
@@ -33,7 +33,7 @@ void UMultiplayerSubsystem::JoinRoom(const FString& PlayerToken, const FString& 
 
 void UMultiplayerSubsystem::LeaveRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerRoomLeaveResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("game_room.php/leave"), TEXT("{}"), PlayerToken,
+	Send(TEXT("POST"), TEXT("core/game_room.php/leave"), TEXT("{}"), PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseRoomLeaveResponse(Response.Body, Response.HttpStatus));
@@ -42,7 +42,7 @@ void UMultiplayerSubsystem::LeaveRoom(const FString& PlayerToken, TFunction<void
 
 void UMultiplayerSubsystem::GetCurrentRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerCurrentRoomResult&)> OnComplete)
 {
-	Send(TEXT("GET"), TEXT("game_room.php/current"), FString(), PlayerToken,
+	Send(TEXT("GET"), TEXT("core/game_room.php/current"), FString(), PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseCurrentRoomResponse(Response.Body, Response.HttpStatus));
@@ -61,7 +61,7 @@ void UMultiplayerSubsystem::SendRoomUpdate(const FString& PlayerToken, const FSt
 		if (OnComplete) OnComplete(Failure);
 		return;
 	}
-	Send(TEXT("POST"), TEXT("game_room.php/updates"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("core/game_room.php/updates"), Body, PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseUpdatesSendResponse(Response.Body, Response.HttpStatus));
@@ -72,7 +72,7 @@ void UMultiplayerSubsystem::PollRoomUpdates(const FString& PlayerToken, EMultipl
 	const FString& LastUpdate, TFunction<void(const FMultiplayerRoomPollResult&)> OnComplete)
 {
 	const FString Body = SerializeUpdatePoll(TargetToString(FromPlayers), LastUpdate);
-	Send(TEXT("POST"), TEXT("game_room.php/updates/poll"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("core/game_room.php/updates/poll"), Body, PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseRoomPollResponse(Response.Body, Response.HttpStatus));
@@ -83,7 +83,7 @@ void UMultiplayerSubsystem::MintRealtimeToken(const FString& PlayerToken, const 
 	TFunction<void(const FMultiplayerRealtimeTokenResult&)> OnComplete)
 {
 	const FString Body = SerializeTokenRequest(OperationId);
-	Send(TEXT("POST"), TEXT("realtime.php/token"), Body, PlayerToken,
+	Send(TEXT("POST"), TEXT("module/realtime.php/token"), Body, PlayerToken,
 		[OnComplete = MoveTemp(OnComplete)](const FMultiplayerResponse& Response)
 		{
 			if (OnComplete) OnComplete(ParseTokenResponse(Response.Body, Response.HttpStatus));

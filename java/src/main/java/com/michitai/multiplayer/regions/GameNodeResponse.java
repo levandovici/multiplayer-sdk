@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Result of POST discover.php with X-Api-Token — the node a game is pinned to.
+ * Result of POST core/discover.php with X-Api-Token — the node a game is pinned to.
  */
 public class GameNodeResponse extends ApiResponse {
     @JsonProperty("region")

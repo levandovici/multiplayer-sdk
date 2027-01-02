@@ -14,8 +14,8 @@ from .models import PollUpdatesResponse, UpdatePlayersResponse
 T = TypeVar("T")
 
 # Endpoints
-GAME_ROOM_UPDATES = "game_room.php/updates"
-GAME_ROOM_UPDATES_POLL = "game_room.php/updates/poll"
+GAME_ROOM_UPDATES = "core/game_room.php/updates"
+GAME_ROOM_UPDATES_POLL = "core/game_room.php/updates/poll"
 
 
 class Updates:

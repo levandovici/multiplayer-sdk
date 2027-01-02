@@ -20,10 +20,10 @@ from .models import (
 T = TypeVar("T")
 
 # Endpoints
-GAME_ROOM_ACTIONS = "game_room.php/actions"
-GAME_ROOM_ACTIONS_POLL = "game_room.php/actions/poll"
-GAME_ROOM_ACTIONS_PENDING = "game_room.php/actions/pending"
-GAME_ROOM_ACTION_COMPLETE = "game_room.php/actions/{action_id}/complete"
+GAME_ROOM_ACTIONS = "core/game_room.php/actions"
+GAME_ROOM_ACTIONS_POLL = "core/game_room.php/actions/poll"
+GAME_ROOM_ACTIONS_PENDING = "core/game_room.php/actions/pending"
+GAME_ROOM_ACTION_COMPLETE = "core/game_room.php/actions/{action_id}/complete"
 
 
 class Actions:

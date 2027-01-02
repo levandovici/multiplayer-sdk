@@ -4,5 +4,5 @@ package com.michitai.multiplayer.time;
  * Internal class containing API endpoint constants for time-related operations.
  */
 public class Endpoints {
-    public static final String TIME = "time.php";
+    public static final String TIME = "core/time.php";
 }

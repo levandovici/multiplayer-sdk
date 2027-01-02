@@ -15,18 +15,18 @@ namespace matchmaking {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* MatchmakingList = "matchmaking.php/list";
-    constexpr const char* MatchmakingCreate = "matchmaking.php/create";
-    constexpr const char* MatchmakingCurrent = "matchmaking.php/current";
-    constexpr const char* MatchmakingJoin = "matchmaking.php/{0}/join";
-    constexpr const char* MatchmakingLeave = "matchmaking.php/leave";
-    constexpr const char* MatchmakingPlayers = "matchmaking.php/players";
-    constexpr const char* MatchmakingHeartbeat = "matchmaking.php/heartbeat";
-    constexpr const char* MatchmakingRemove = "matchmaking.php/remove";
-    constexpr const char* MatchmakingStart = "matchmaking.php/start";
-    constexpr const char* MatchmakingStop = "matchmaking.php/stop";
-    constexpr const char* MatchmakingKick = "matchmaking.php/kick";
-    constexpr const char* MatchmakingPassword = "matchmaking.php/password";
+    constexpr const char* MatchmakingList = "core/matchmaking.php/list";
+    constexpr const char* MatchmakingCreate = "core/matchmaking.php/create";
+    constexpr const char* MatchmakingCurrent = "core/matchmaking.php/current";
+    constexpr const char* MatchmakingJoin = "core/matchmaking.php/{0}/join";
+    constexpr const char* MatchmakingLeave = "core/matchmaking.php/leave";
+    constexpr const char* MatchmakingPlayers = "core/matchmaking.php/players";
+    constexpr const char* MatchmakingHeartbeat = "core/matchmaking.php/heartbeat";
+    constexpr const char* MatchmakingRemove = "core/matchmaking.php/remove";
+    constexpr const char* MatchmakingStart = "core/matchmaking.php/start";
+    constexpr const char* MatchmakingStop = "core/matchmaking.php/stop";
+    constexpr const char* MatchmakingKick = "core/matchmaking.php/kick";
+    constexpr const char* MatchmakingPassword = "core/matchmaking.php/password";
 }
 
 // ====================== MATCHMAKING TYPES ======================

@@ -14,18 +14,18 @@ namespace players {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* GamePlayersRegister = "game_players.php/register";
-    constexpr const char* GamePlayersLogin = "game_players.php/login";
-    constexpr const char* GamePlayersHeartbeat = "game_players.php/heartbeat";
-    constexpr const char* GamePlayersLogout = "game_players.php/logout";
-    constexpr const char* GamePlayersRename = "game_players.php/rename";
-    constexpr const char* GamePlayersBan = "game_players.php/ban";
-    constexpr const char* GamePlayersUnban = "game_players.php/unban";
-    constexpr const char* GamePlayersRotate = "game_players.php/rotate";
-    constexpr const char* GamePlayersDelete = "game_players.php/delete";
-    constexpr const char* GamePlayersRestore = "game_players.php/restore";
-    constexpr const char* GameDataPlayerGet = "game_data.php/player/get";
-    constexpr const char* GameDataPlayerUpdate = "game_data.php/player/update";
+    constexpr const char* GamePlayersRegister = "core/game_players.php/register";
+    constexpr const char* GamePlayersLogin = "core/game_players.php/login";
+    constexpr const char* GamePlayersHeartbeat = "core/game_players.php/heartbeat";
+    constexpr const char* GamePlayersLogout = "core/game_players.php/logout";
+    constexpr const char* GamePlayersRename = "core/game_players.php/rename";
+    constexpr const char* GamePlayersBan = "core/game_players.php/ban";
+    constexpr const char* GamePlayersUnban = "core/game_players.php/unban";
+    constexpr const char* GamePlayersRotate = "core/game_players.php/rotate";
+    constexpr const char* GamePlayersDelete = "core/game_players.php/delete";
+    constexpr const char* GamePlayersRestore = "core/game_players.php/restore";
+    constexpr const char* GameDataPlayerGet = "core/game_data.php/player/get";
+    constexpr const char* GameDataPlayerUpdate = "core/game_data.php/player/update";
 }
 
 // ====================== RESPONSE TYPES ======================

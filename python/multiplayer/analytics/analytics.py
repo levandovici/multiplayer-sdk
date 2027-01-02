@@ -17,7 +17,7 @@ from .models import (
     TrackResult,
 )
 
-CAPABILITIES = "capabilities.php"
+CAPABILITIES = "core/capabilities.php"
 EVENTS_BATCH = "/module/analytics/batch"
 ANALYTICS_BATCH_MAX_BYTES = 65536
 ANALYTICS_BATCH_MAX_EVENTS = 25

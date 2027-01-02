@@ -13,9 +13,9 @@ from .models import GameDataResponse, PlayerListResponse
 T = TypeVar("T")
 
 # Endpoints
-GAME_PLAYERS_LIST = "game_players.php/list"
-GAME_DATA_GAME_GET = "game_data.php/game/get"
-GAME_DATA_GAME_UPDATE = "game_data.php/game/update"
+GAME_PLAYERS_LIST = "core/game_players.php/list"
+GAME_DATA_GAME_GET = "core/game_data.php/game/get"
+GAME_DATA_GAME_UPDATE = "core/game_data.php/game/update"
 
 
 class Games:

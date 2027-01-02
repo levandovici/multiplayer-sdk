@@ -1,4 +1,4 @@
-"""Models for the region discovery API (``discover.php``)."""
+"""Models for the region discovery API (``core/discover.php``)."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class RoutingDecision:
 
 @dataclass
 class GameNodeResponse(ApiResponse):
-    """Result of ``POST discover.php`` with ``X-Api-Token`` — the node a game is pinned to."""
+    """Result of ``POST core/discover.php`` with ``X-Api-Token`` — the node a game is pinned to."""
 
     error_enum: ClassVar[Type[enum.Enum]] = CommonError
 

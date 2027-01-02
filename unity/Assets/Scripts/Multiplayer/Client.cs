@@ -25,19 +25,19 @@ namespace Michitai.Multiplayer
             => Send<JsonResponse>(HttpMethod.Post, Url("/module/dvs"), ct: ct, playerToken: playerToken, rawJson: json);
 
         public Task<JsonResponse> GetRoomStateCheckpointAsync(string playerToken, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Get, Url("game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken);
+            => Send<JsonResponse>(HttpMethod.Get, Url("core/game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken);
 
         public Task<JsonResponse> SaveRoomStateCheckpointAsync(string playerToken, string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("core/game_room.php/state/checkpoint"), ct: ct, playerToken: playerToken, rawJson: json);
 
         public Task<JsonResponse> CreateMreRoomAsync(string playerToken, string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/create"), ct: ct, playerToken: playerToken, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("module/net.php/create"), ct: ct, playerToken: playerToken, rawJson: json);
 
         public Task<JsonResponse> JoinMreRoomAsync(string playerToken, string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/join"), ct: ct, playerToken: playerToken, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("module/net.php/join"), ct: ct, playerToken: playerToken, rawJson: json);
 
         public Task<JsonResponse> IssueMreConnectTicketAsync(string playerToken, string json, CancellationToken ct = default)
-            => Send<JsonResponse>(HttpMethod.Post, Url("net.php/ticket"), ct: ct, playerToken: playerToken, rawJson: json);
+            => Send<JsonResponse>(HttpMethod.Post, Url("module/net.php/ticket"), ct: ct, playerToken: playerToken, rawJson: json);
 
         // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
         public Task<JsonResponse> ManageDvsManifestAsync(string json, CancellationToken ct = default)
@@ -101,7 +101,7 @@ namespace Michitai.Multiplayer
 
         /// <summary>Probe the current home. Older homes may return 404.</summary>
         public Task<GameCapabilities> GetCapabilitiesAsync(CancellationToken ct = default)
-            => Send<GameCapabilities>(HttpMethod.Get, Url("capabilities.php"), ct: ct);
+            => Send<GameCapabilities>(HttpMethod.Get, Url("core/capabilities.php"), ct: ct);
 
         /// <summary>
         /// Initializes a new instance of the Client class for Unity.

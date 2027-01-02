@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..client import Client
 from .models import ServerTimeResponse, ServerTimeWithOffsetResponse
 
-TIME = "time.php"
+TIME = "core/time.php"
 
 
 class Time:

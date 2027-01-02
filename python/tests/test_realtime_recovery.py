@@ -150,7 +150,7 @@ class ResumeWireTest(unittest.TestCase):
         self.assertEqual(response.realtime_server.host, "rt.example")
         call = session.calls[-1]
         self.assertEqual(call["method"], "POST")
-        self.assertTrue(call["url"].endswith("realtime.php/resume"))
+        self.assertTrue(call["url"].endswith("module/realtime.php/resume"))
         self.assertEqual(call["json"], {})
         self.assertEqual(call["headers"]["X-Game-Player-Token"], "PT")
         self.assertEqual(call["headers"]["X-Realtime-Resume-Token"], "RS")

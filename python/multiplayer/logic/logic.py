@@ -10,7 +10,7 @@ from .models import LogicResponse, PlatformDvsStatusResponse
 
 
 class Logic:
-    """Typed client for ``capabilities.php``, ``logic.php`` and DVS ``platform_status``.
+    """Typed client for ``core/capabilities.php``, ``logic.php`` and DVS ``platform_status``.
 
     Never transmits ``X-Api-Private-Token`` or runner credentials even when the
     parent :class:`Client` holds an owner token.
@@ -20,7 +20,7 @@ class Logic:
         self._client = client
 
     def capabilities(self) -> Dict[str, Any]:
-        """Probe ``GET /api/capabilities.php`` and normalize ``features.logic``."""
+        """Probe ``GET /api/core/capabilities.php`` and normalize ``features.logic``."""
         raw = self._client.capabilities()
         status = int(getattr(raw, "http_status", 0) or 0)
         payload = raw.data if isinstance(raw.data, dict) else {}

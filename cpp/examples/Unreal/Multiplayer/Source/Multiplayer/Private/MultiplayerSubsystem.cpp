@@ -85,7 +85,7 @@ void UMultiplayerSubsystem::Send(const FString& Verb, const FString& Endpoint, c
 
 void UMultiplayerSubsystem::RegisterPlayer(const FString& PlayerName, TFunction<void(const FMultiplayerRegisterResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("game_players.php/register"), MichitaiMultiplayerJson::SerializeRegisterRequest(PlayerName), FString(),
+	Send(TEXT("POST"), TEXT("core/game_players.php/register"), MichitaiMultiplayerJson::SerializeRegisterRequest(PlayerName), FString(),
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)
@@ -101,7 +101,7 @@ void UMultiplayerSubsystem::RegisterPlayer(const FString& PlayerName, TFunction<
 
 void UMultiplayerSubsystem::AuthenticatePlayer(const FString& PlayerToken, TFunction<void(const FMultiplayerAuthResult&)> OnComplete)
 {
-	Send(TEXT("PUT"), TEXT("game_players.php/login"), FString(), PlayerToken,
+	Send(TEXT("PUT"), TEXT("core/game_players.php/login"), FString(), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)
@@ -117,7 +117,7 @@ void UMultiplayerSubsystem::AuthenticatePlayer(const FString& PlayerToken, TFunc
 
 void UMultiplayerSubsystem::Heartbeat(const FString& PlayerToken, TFunction<void(const FMultiplayerSimpleResult&)> OnComplete)
 {
-	Send(TEXT("POST"), TEXT("game_players.php/heartbeat"), FString(), PlayerToken,
+	Send(TEXT("POST"), TEXT("core/game_players.php/heartbeat"), FString(), PlayerToken,
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)
@@ -133,7 +133,7 @@ void UMultiplayerSubsystem::Heartbeat(const FString& PlayerToken, TFunction<void
 
 void UMultiplayerSubsystem::GetServerTime(TFunction<void(const FMultiplayerTimeResult&)> OnComplete)
 {
-	Send(TEXT("GET"), TEXT("time.php"), FString(), FString(),
+	Send(TEXT("GET"), TEXT("core/time.php"), FString(), FString(),
 		[OnComplete](const FMultiplayerResponse& Response)
 		{
 			if (Response.bTransportError)

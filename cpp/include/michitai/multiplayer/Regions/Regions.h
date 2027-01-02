@@ -18,8 +18,8 @@ namespace regions {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* Discover = "discover.php";
-    constexpr const char* Route = "route.php";
+    constexpr const char* Discover = "core/discover.php";
+    constexpr const char* Route = "core/route.php";
 }
 
 namespace detail {
@@ -208,7 +208,7 @@ struct RoutingDecision {
     }
 };
 
-/// Result of discover.php key resolution — the node a game is pinned to,
+/// Result of core/discover.php key resolution — the node a game is pinned to,
 /// plus the additive typed routing decision when discovery-v2 is negotiated.
 struct GameNodeResponse : public ApiResponse {
     std::string region;

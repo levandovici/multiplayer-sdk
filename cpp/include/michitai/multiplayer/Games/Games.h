@@ -13,9 +13,9 @@ namespace games {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* GamePlayersList = "game_players.php/list";
-    constexpr const char* GameDataGameGet = "game_data.php/game/get";
-    constexpr const char* GameDataGameUpdate = "game_data.php/game/update";
+    constexpr const char* GamePlayersList = "core/game_players.php/list";
+    constexpr const char* GameDataGameGet = "core/game_data.php/game/get";
+    constexpr const char* GameDataGameUpdate = "core/game_data.php/game/update";
 }
 
 // ====================== RESPONSE TYPES ======================

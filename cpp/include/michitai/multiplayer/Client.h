@@ -50,23 +50,23 @@ public:
     }
 
     JsonResponse getRoomStateCheckpoint(const std::string& playerToken) {
-        return get<JsonResponse>(url("game_room.php/state/checkpoint"), playerToken);
+        return get<JsonResponse>(url("core/game_room.php/state/checkpoint"), playerToken);
     }
 
     JsonResponse saveRoomStateCheckpoint(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("game_room.php/state/checkpoint"), body, playerToken);
+        return post<JsonResponse>(url("core/game_room.php/state/checkpoint"), body, playerToken);
     }
 
     JsonResponse createMreRoom(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("net.php/create"), body, playerToken);
+        return post<JsonResponse>(url("module/net.php/create"), body, playerToken);
     }
 
     JsonResponse joinMreRoom(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("net.php/join"), body, playerToken);
+        return post<JsonResponse>(url("module/net.php/join"), body, playerToken);
     }
 
     JsonResponse issueMreConnectTicket(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("net.php/ticket"), body, playerToken);
+        return post<JsonResponse>(url("module/net.php/ticket"), body, playerToken);
     }
 
     // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
@@ -168,7 +168,7 @@ public:
     Analytics& getAnalytics() { return analytics_; }
 
     /// Probe optional features advertised by the authenticated game home. Older homes may return 404.
-    GameCapabilities getCapabilities() { return get<GameCapabilities>(url("capabilities.php")); }
+    GameCapabilities getCapabilities() { return get<GameCapabilities>(url("core/capabilities.php")); }
 
     /// Enable verbose request/response body logging. Default off — response
     /// bodies can contain credentials; keep disabled in production builds.

@@ -16,8 +16,8 @@ namespace updates {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* GameRoomUpdates = "game_room.php/updates";
-    constexpr const char* GameRoomUpdatesPoll = "game_room.php/updates/poll";
+    constexpr const char* GameRoomUpdates = "core/game_room.php/updates";
+    constexpr const char* GameRoomUpdatesPoll = "core/game_room.php/updates/poll";
 }
 
 // ====================== UPDATE TYPES ======================

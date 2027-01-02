@@ -14,17 +14,17 @@ namespace friends {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* FriendsList = "friends.php/list";
-    constexpr const char* FriendsLookup = "friends.php/lookup";
-    constexpr const char* FriendsRequest = "friends.php/request";
-    constexpr const char* FriendsAccept = "friends.php/accept";
-    constexpr const char* FriendsDecline = "friends.php/decline";
-    constexpr const char* FriendsRemove = "friends.php/remove";
-    constexpr const char* FriendsSteam = "friends.php/steam";
-    constexpr const char* FriendsInvite = "friends.php/invite";
-    constexpr const char* FriendsInvites = "friends.php/invites";
-    constexpr const char* FriendsInvitesAccept = "friends.php/invites/accept";
-    constexpr const char* FriendsInvitesDecline = "friends.php/invites/decline";
+    constexpr const char* FriendsList = "core/friends.php/list";
+    constexpr const char* FriendsLookup = "core/friends.php/lookup";
+    constexpr const char* FriendsRequest = "core/friends.php/request";
+    constexpr const char* FriendsAccept = "core/friends.php/accept";
+    constexpr const char* FriendsDecline = "core/friends.php/decline";
+    constexpr const char* FriendsRemove = "core/friends.php/remove";
+    constexpr const char* FriendsSteam = "core/friends.php/steam";
+    constexpr const char* FriendsInvite = "core/friends.php/invite";
+    constexpr const char* FriendsInvites = "core/friends.php/invites";
+    constexpr const char* FriendsInvitesAccept = "core/friends.php/invites/accept";
+    constexpr const char* FriendsInvitesDecline = "core/friends.php/invites/decline";
 }
 
 // ====================== TYPES ======================

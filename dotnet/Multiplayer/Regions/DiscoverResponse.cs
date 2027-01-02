@@ -52,7 +52,7 @@ namespace Michitai.Multiplayer.Regions
     }
 
     /// <summary>
-    /// Result of POST discover.php with X-Api-Token — the node a game is pinned to.
+    /// Result of POST core/discover.php with X-Api-Token — the node a game is pinned to.
     /// </summary>
     public class GameNodeResponse : ApiResponse<ECommonError>
     {

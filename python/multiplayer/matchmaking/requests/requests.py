@@ -14,10 +14,10 @@ from .models import (
 )
 
 # Endpoints
-MATCHMAKING_CREATE = "matchmaking.php/create"
-MATCHMAKING_REQUEST = "matchmaking.php/{matchmaking_id}/request"
-MATCHMAKING_RESPONSE = "matchmaking.php/{request_id}/response"
-MATCHMAKING_REQUEST_STATUS = "matchmaking.php/{request_id}/status"
+MATCHMAKING_CREATE = "core/matchmaking.php/create"
+MATCHMAKING_REQUEST = "core/matchmaking.php/{matchmaking_id}/request"
+MATCHMAKING_RESPONSE = "core/matchmaking.php/{request_id}/response"
+MATCHMAKING_REQUEST_STATUS = "core/matchmaking.php/{request_id}/status"
 
 
 class MatchmakingRequests:

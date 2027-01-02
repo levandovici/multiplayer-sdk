@@ -13,7 +13,7 @@ namespace leaderboard {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* Leaderboard = "leaderboard.php";
+    constexpr const char* Leaderboard = "core/leaderboard.php";
 }
 
 // ====================== LEADERBOARD TYPES ======================

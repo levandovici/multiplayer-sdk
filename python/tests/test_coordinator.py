@@ -20,8 +20,8 @@ class CoordinatorTests(unittest.TestCase):
         calls = session.request.call_args_list
         self.assertEqual(len(calls), 8)
         for i, path in enumerate(["/module/dvs", "/module/dvs", "/module/dvs/manifest",
-                                  "game_room.php/state/checkpoint", "game_room.php/state/checkpoint",
-                                  "net.php/create", "net.php/join", "net.php/ticket"]):
+                                  "core/game_room.php/state/checkpoint", "core/game_room.php/state/checkpoint",
+                                  "module/net.php/create", "module/net.php/join", "module/net.php/ticket"]):
             expected_url = ("https://api.michitai.com" + path) if path.startswith("/") else ("https://api.michitai.com/api/" + path)
             self.assertEqual(calls[i].args, ("GET" if i == 3 else "POST", expected_url))
             headers = calls[i].kwargs["headers"]

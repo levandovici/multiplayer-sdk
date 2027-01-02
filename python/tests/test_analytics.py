@@ -95,7 +95,7 @@ class AnalyticsTest(unittest.TestCase):
         self.assertEqual(client.analytics.count, 0)
 
         self.assertEqual(session.calls[0]["method"], "GET")
-        self.assertIn("/capabilities.php", session.calls[0]["url"])
+        self.assertIn("/core/capabilities.php", session.calls[0]["url"])
         self.assertNotIn("X-Game-Player-Token", session.calls[0]["headers"])
         self.assertEqual(session.calls[1]["method"], "POST")
         self.assertIn("/module/analytics/batch", session.calls[1]["url"])

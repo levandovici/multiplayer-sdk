@@ -7,7 +7,7 @@ namespace Michitai.Multiplayer.Rooms.Realtime
     /// <summary>
     /// Opt-in bounded realtime transport recovery configuration.
     ///
-    /// Provide either the built-in scoped realtime.php/resume exchange
+    /// Provide either the built-in scoped module/realtime.php/resume exchange
     /// (client, player token and resume token) or a custom callback receiving
     /// RealtimeRecoveryContext. The first attempt is immediate; later attempts
     /// use exponential backoff bounded by MaxDelayMs. Credential, conflict and
@@ -41,7 +41,7 @@ namespace Michitai.Multiplayer.Rooms.Realtime
         /// <summary>Whether to try one UDP rebind after the replacement session is ready.</summary>
         public bool RebindUdp { get; }
 
-        /// <summary>Create recovery backed by the built-in scoped realtime.php/resume exchange.</summary>
+        /// <summary>Create recovery backed by the built-in scoped module/realtime.php/resume exchange.</summary>
         public RealtimeRecovery(Client client, string playerToken, string resumeToken,
             int maxAttempts = DefaultMaxAttempts, int baseDelayMs = DefaultBaseDelayMs,
             int maxDelayMs = DefaultMaxDelayMs, bool rebindUdp = true)

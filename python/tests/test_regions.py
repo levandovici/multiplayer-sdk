@@ -104,7 +104,7 @@ class RegionsTest(unittest.TestCase):
         client = Client("KEY", session=session)
         result = client.regions.refresh_route("KEY", allocation_revision=7)
 
-        self.assertTrue(session.calls[0]["url"].endswith("/route.php"))
+        self.assertTrue(session.calls[0]["url"].endswith("/core/route.php"))
         self.assertEqual(session.calls[0]["json"]["allocation_revision"], 7)
         self.assertEqual(session.calls[0]["json"]["capabilities"], ["discovery_v2", "route_refresh"])
         self.assertEqual(result.refresh.status, "current")

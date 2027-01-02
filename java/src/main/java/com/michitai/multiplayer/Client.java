@@ -41,23 +41,23 @@ public class Client {
     }
 
     public JsonResponse getRoomStateCheckpoint(String playerToken) throws IOException {
-        return send("GET", url("game_room.php/state/checkpoint"), null, JsonResponse.class, playerToken, false);
+        return send("GET", url("core/game_room.php/state/checkpoint"), null, JsonResponse.class, playerToken, false);
     }
 
     public JsonResponse saveRoomStateCheckpoint(String playerToken, Object body) throws IOException {
-        return send("POST", url("game_room.php/state/checkpoint"), body, JsonResponse.class, playerToken, false);
+        return send("POST", url("core/game_room.php/state/checkpoint"), body, JsonResponse.class, playerToken, false);
     }
 
     public JsonResponse createMreRoom(String playerToken, Object body) throws IOException {
-        return send("POST", url("net.php/create"), body, JsonResponse.class, playerToken, false);
+        return send("POST", url("module/net.php/create"), body, JsonResponse.class, playerToken, false);
     }
 
     public JsonResponse joinMreRoom(String playerToken, Object body) throws IOException {
-        return send("POST", url("net.php/join"), body, JsonResponse.class, playerToken, false);
+        return send("POST", url("module/net.php/join"), body, JsonResponse.class, playerToken, false);
     }
 
     public JsonResponse issueMreConnectTicket(String playerToken, Object body) throws IOException {
-        return send("POST", url("net.php/ticket"), body, JsonResponse.class, playerToken, false);
+        return send("POST", url("module/net.php/ticket"), body, JsonResponse.class, playerToken, false);
     }
 
     // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
@@ -241,7 +241,7 @@ public class Client {
 
     /** Probe optional features advertised by the authenticated game home. Older homes may return 404. */
     public GameCapabilities getCapabilities() throws IOException {
-        return send("GET", url("capabilities.php"), null, GameCapabilities.class);
+        return send("GET", url("core/capabilities.php"), null, GameCapabilities.class);
     }
 
     /**

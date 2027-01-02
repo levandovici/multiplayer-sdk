@@ -7,6 +7,6 @@ namespace Michitai.Multiplayer.Leaderboard
 {
     internal static class Endpoints
     {
-        public const string Leaderboard = "leaderboard.php";
+        public const string Leaderboard = "core/leaderboard.php";
     }
 }

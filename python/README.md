@@ -6,8 +6,8 @@ server time sync and realtime (WebSocket) updates.
 
 ## Install
 
-Download `SDK.zip` from the [Python SDK page](https://api.michitai.com/python/index.php)
-and extract it next to your game code, or install this directory with pip:
+Download the latest supported versioned ZIP (for example `python-SDK-2.1.0.zip`) from the [Python SDK page](https://api.michitai.com/platform/python/)
+and extract it next to your game code, or install this directory with pip. Only the newest release is supported; older versions are no longer supported:
 
 ```bash
 pip install .            # core SDK (requires `requests`)
@@ -55,19 +55,19 @@ if supports_route_capability(resolution, "discovery_v2"):
 
 | Service | Access | Covers |
 |---|---|---|
-| `client.players` | `game_players.php`, `game_data.php/player/*` | register, authenticate, heartbeat, logout, rename, ban/unban, get/update player data |
-| `client.rooms` | `game_room.php/*` | create, list, join, leave, players, heartbeat, current, stop, kick, password |
-| `client.actions` | `game_room.php/actions*` | submit, poll, pending, complete |
-| `client.updates` | `game_room.php/updates*` | send updates, poll updates |
-| `client.matchmaking` | `matchmaking.php/*` | list, create, current, direct join, leave, players, heartbeat, remove, start, stop, kick, password |
-| `client.matchmaking_requests` | `matchmaking.php/*/request|response|status` | approval-based join flow |
-| `client.leaderboard` | `leaderboard.php` | ranked queries on player-data fields |
-| `client.games` | `game_players.php/list`, `game_data.php/game/*` | list all players, get/update global game data |
-| `client.time` | `time.php` | server UTC time, optional offset |
-| `client.analytics` | `capabilities.php`, `events.php/batch` | explicit memory-only gameplay analytics batching |
-| `client.saves` | `saves.php/*` | conditional player cloud saves with explicit version conflicts |
-| `client.liveops` / `client.growth` | `liveops.php/*` | config/events, campaigns, rewards, referrals |
-| `Realtime` | `realtime.php/token` + `realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
+| `client.players` | `core/game_players.php`, `core/game_data.php/player/*` | register, authenticate, heartbeat, logout, rename, ban/unban, get/update player data |
+| `client.rooms` | `core/game_room.php/*` | create, list, join, leave, players, heartbeat, current, stop, kick, password |
+| `client.actions` | `core/game_room.php/actions*` | submit, poll, pending, complete |
+| `client.updates` | `core/game_room.php/updates*` | send updates, poll updates |
+| `client.matchmaking` | `core/matchmaking.php/*` | list, create, current, direct join, leave, players, heartbeat, remove, start, stop, kick, password |
+| `client.matchmaking_requests` | `core/matchmaking.php/*/request|response|status` | approval-based join flow |
+| `client.leaderboard` | `core/leaderboard.php` | ranked queries on player-data fields |
+| `client.games` | `core/game_players.php/list`, `core/game_data.php/game/*` | list all players, get/update global game data |
+| `client.time` | `core/time.php` | server UTC time, optional offset |
+| `client.analytics` | `core/capabilities.php`, `/module/analytics/batch` | explicit memory-only gameplay analytics batching |
+| `client.saves` | `/module/saves/*` | conditional player cloud saves with explicit version conflicts |
+| `client.liveops` / `client.growth` | `/module/liveops/*`, `/module/growth/*` | config/events, campaigns, rewards, referrals |
+| `Realtime` | `module/realtime.php/token` + `module/realtime.php/resume` + `wss://realtime.michitai.com` | token, scoped resume + asyncio WebSocket/UDP client |
 
 All responses are dataclasses extending `ApiResponse` — check `response.success`,
 `response.error`, `response.error_type` (typed enum) and `response.error_message`.
@@ -78,7 +78,7 @@ Optional `data_cls`/`rules_cls` arguments deserialize nested payloads
 
 `client.analytics` is an explicit memory-only schema-1 queue. Collection stays
 disabled until the game passes a player token and explicit permission to
-`initialize()`; the client then probes `capabilities.php` and enables only when
+`initialize()`; the client then probes `core/capabilities.php` and enables only when
 the authoritative home advertises `analytics_batch` schema 1. A missing route,
 disabled policy or unfamiliar schema fails closed.
 
@@ -218,7 +218,7 @@ resume credential can rebind the existing session to the new ownership epoch.
 Recovery is opt-in through `RealtimeRecovery`. It starts only after an
 established WebSocket closes unexpectedly; `disconnect()`, a manual `connect()`
 and stale close events cancel or ignore it. Each bounded attempt performs the
-idempotent `realtime.php/resume` exchange, uses the returned current relay
+idempotent `module/realtime.php/resume` exchange, uses the returned current relay
 coordinates and reconnects with the same credential. The first attempt is
 immediate; later attempts use exponential backoff (default 500 ms base, 5 s
 cap, five attempts). Invalid, expired, rotated, revoked or conflicting

@@ -8,7 +8,7 @@ prototype**, not a supported SDK release — see the honest scope below.
 ## What it covers
 
 - Guest player registration, token authentication, heartbeat, server time
-- Durable analytics batch submission (`POST /api/events.php/batch`) with
+- Durable analytics batch submission (`POST /module/analytics/batch`) with
   wire-exact v4 GUID/second-precision timestamp validation client-side
 - Cache-aware LiveOps config/events reads: ETag/`If-None-Match` conditional
   requests, 304 cache hits, snapshot export/import and last-good offline

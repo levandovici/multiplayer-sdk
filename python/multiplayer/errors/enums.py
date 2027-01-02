@@ -20,7 +20,7 @@ class CommonError(enum.Enum):
     YouAreBanned = enum.auto()
 
 
-# ====================== game_data.php ======================
+# ====================== core/game_data.php ======================
 
 class GameDataGameGetError(enum.Enum):
     Unknown = 0
@@ -52,7 +52,7 @@ class GameDataPlayerUpdateError(enum.Enum):
     InvalidPlayerOrDoesNotBelongToGame = enum.auto()
 
 
-# ====================== game_players.php ======================
+# ====================== core/game_players.php ======================
 
 class PlayerRegisterError(enum.Enum):
     Unknown = 0
@@ -121,7 +121,7 @@ class PlayerUnbanError(enum.Enum):
     PlayerNotFoundOrDoesNotBelongToThisGame = enum.auto()
 
 
-# ====================== game_room.php ======================
+# ====================== core/game_room.php ======================
 
 class RoomCreateError(enum.Enum):
     Unknown = 0
@@ -301,7 +301,7 @@ class RoomPasswordError(enum.Enum):
     YouAreBanned = enum.auto()
 
 
-# ====================== leaderboard.php ======================
+# ====================== core/leaderboard.php ======================
 
 class LeaderboardError(enum.Enum):
     Unknown = 0
@@ -316,7 +316,7 @@ class LeaderboardError(enum.Enum):
     ServerError = enum.auto()
 
 
-# ====================== matchmaking.php ======================
+# ====================== core/matchmaking.php ======================
 
 class MatchmakingListError(enum.Enum):
     Unknown = 0
@@ -491,7 +491,7 @@ class MatchmakingPasswordError(enum.Enum):
     YouAreBanned = enum.auto()
 
 
-# ====================== friends.php ======================
+# ====================== core/friends.php ======================
 
 class FriendsError(enum.Enum):
     Unknown = 0
@@ -528,7 +528,7 @@ class FriendsError(enum.Enum):
     YouAreBanned = enum.auto()
 
 
-# ====================== time.php ======================
+# ====================== core/time.php ======================
 
 class TimeError(enum.Enum):
     Unknown = 0
@@ -538,7 +538,7 @@ class TimeError(enum.Enum):
     InternalServerError = enum.auto()
 
 
-# ====================== realtime.php ======================
+# ====================== module/realtime.php ======================
 
 class RealtimeTokenError(enum.Enum):
     Unknown = 0

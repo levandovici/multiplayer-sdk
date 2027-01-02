@@ -49,18 +49,18 @@ public:
 	/** Replaces the transport (test seams). Not exposed to Blueprint. */
 	void SetTransportForTesting(TSharedPtr<IMultiplayerTransport> InTransport);
 
-	/** POST /api/game_players.php/register — guest registration by name. */
+	/** POST /api/core/game_players.php/register — guest registration by name. */
 	void RegisterPlayer(const FString& PlayerName, TFunction<void(const FMultiplayerRegisterResult&)> OnComplete);
 
-	/** PUT /api/game_players.php/login — authenticate a stored player token. */
+	/** PUT /api/core/game_players.php/login — authenticate a stored player token. */
 	void AuthenticatePlayer(const FString& PlayerToken, TFunction<void(const FMultiplayerAuthResult&)> OnComplete);
 
-	/** POST /api/game_players.php/heartbeat — keep the player marked online. */
+	/** POST /api/core/game_players.php/heartbeat — keep the player marked online. */
 	void Heartbeat(const FString& PlayerToken, TFunction<void(const FMultiplayerSimpleResult&)> OnComplete);
 
 	void GetDvsStatus(const FString& PlayerToken, const FString& MatchId, TFunction<void(const FMultiplayerDvsStatus&)> OnComplete);
 
-	/** GET /api/time.php — server UTC time. */
+	/** GET /api/core/time.php — server UTC time. */
 	void GetServerTime(TFunction<void(const FMultiplayerTimeResult&)> OnComplete);
 
 	/**
@@ -128,7 +128,7 @@ public:
 		TFunction<void(const FMultiplayerReferralCodeResult&)> OnComplete);
 
 	/**
-	 * POST /api/game_room.php/create — creates the room and places the caller
+	 * POST /api/core/game_room.php/create — creates the room and places the caller
 	 * as host. Retrying after an ambiguous outcome must reuse the identical
 	 * OperationId and body — the server replays the stored receipt instead of
 	 * double-creating. MaxPlayers is clamped server-side to the 2-16 range.
@@ -137,18 +137,18 @@ public:
 		bool bHostSwitch, const FString& OperationId,
 		TFunction<void(const FMultiplayerRoomCreateResult&)> OnComplete);
 
-	/** POST /api/game_room.php/{roomId}/join — JoinToken bypasses the password. */
+	/** POST /api/core/game_room.php/{roomId}/join — JoinToken bypasses the password. */
 	void JoinRoom(const FString& PlayerToken, const FString& RoomId, const FString& JoinToken,
 		const FString& OperationId, TFunction<void(const FMultiplayerRoomJoinResult&)> OnComplete);
 
-	/** POST /api/game_room.php/leave. */
+	/** POST /api/core/game_room.php/leave. */
 	void LeaveRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerRoomLeaveResult&)> OnComplete);
 
-	/** GET /api/game_room.php/current — the room document stays raw JSON. */
+	/** GET /api/core/game_room.php/current — the room document stays raw JSON. */
 	void GetCurrentRoom(const FString& PlayerToken, TFunction<void(const FMultiplayerCurrentRoomResult&)> OnComplete);
 
 	/**
-	 * POST /api/game_room.php/updates — the cross-player exchange channel.
+	 * POST /api/core/game_room.php/updates — the cross-player exchange channel.
 	 * DataJson is an arbitrary JSON document string re-shaped losslessly.
 	 */
 	void SendRoomUpdate(const FString& PlayerToken, const FString& Type, const FString& DataJson,
@@ -156,14 +156,14 @@ public:
 		TFunction<void(const FMultiplayerRoomUpdatesResult&)> OnComplete);
 
 	/**
-	 * POST /api/game_room.php/updates/poll — incremental pull. Pass the
+	 * POST /api/core/game_room.php/updates/poll — incremental pull. Pass the
 	 * LastUpdate cursor from the previous response (empty on the first call).
 	 */
 	void PollRoomUpdates(const FString& PlayerToken, EMultiplayerRoomTarget FromPlayers, const FString& LastUpdate,
 		TFunction<void(const FMultiplayerRoomPollResult&)> OnComplete);
 
 	/**
-	 * POST /api/realtime.php/token — mints the realtime credential for the
+	 * POST /api/module/realtime.php/token — mints the realtime credential for the
 	 * caller's current realtime-enabled room.
 	 */
 	void MintRealtimeToken(const FString& PlayerToken, const FString& OperationId,

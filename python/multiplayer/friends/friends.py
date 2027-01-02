@@ -15,17 +15,17 @@ from .models import (
     SteamFriendsLookupResponse,
 )
 
-FRIENDS_LIST = "friends.php/list"
-FRIENDS_LOOKUP = "friends.php/lookup"
-FRIENDS_REQUEST = "friends.php/request"
-FRIENDS_ACCEPT = "friends.php/accept"
-FRIENDS_DECLINE = "friends.php/decline"
-FRIENDS_REMOVE = "friends.php/remove"
-FRIENDS_STEAM = "friends.php/steam"
-FRIENDS_INVITE = "friends.php/invite"
-FRIENDS_INVITES = "friends.php/invites"
-FRIENDS_INVITES_ACCEPT = "friends.php/invites/accept"
-FRIENDS_INVITES_DECLINE = "friends.php/invites/decline"
+FRIENDS_LIST = "core/friends.php/list"
+FRIENDS_LOOKUP = "core/friends.php/lookup"
+FRIENDS_REQUEST = "core/friends.php/request"
+FRIENDS_ACCEPT = "core/friends.php/accept"
+FRIENDS_DECLINE = "core/friends.php/decline"
+FRIENDS_REMOVE = "core/friends.php/remove"
+FRIENDS_STEAM = "core/friends.php/steam"
+FRIENDS_INVITE = "core/friends.php/invite"
+FRIENDS_INVITES = "core/friends.php/invites"
+FRIENDS_INVITES_ACCEPT = "core/friends.php/invites/accept"
+FRIENDS_INVITES_DECLINE = "core/friends.php/invites/decline"
 
 
 class Friends:

@@ -16,8 +16,8 @@ from urllib.parse import quote
 from ..client import Client
 from .models import DiscoverResponse, GameNodeResponse, RouteRefreshResponse
 
-DISCOVER = "discover.php"
-ROUTE = "route.php"
+DISCOVER = "core/discover.php"
+ROUTE = "core/route.php"
 DISCOVERY_V2_CAPABILITIES = ("discovery_v2", "route_refresh")
 
 

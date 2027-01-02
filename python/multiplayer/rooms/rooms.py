@@ -24,16 +24,16 @@ from .models import (
 T = TypeVar("T")
 
 # Endpoints
-GAME_ROOM_CREATE = "game_room.php/create"
-GAME_ROOM_LIST = "game_room.php/list"
-GAME_ROOM_JOIN = "game_room.php/{room_id}/join"
-GAME_ROOM_LEAVE = "game_room.php/leave"
-GAME_ROOM_PLAYERS = "game_room.php/players"
-GAME_ROOM_HEARTBEAT = "game_room.php/heartbeat"
-GAME_ROOM_CURRENT = "game_room.php/current"
-GAME_ROOM_STOP = "game_room.php/stop"
-GAME_ROOM_KICK = "game_room.php/kick"
-GAME_ROOM_PASSWORD = "game_room.php/password"
+GAME_ROOM_CREATE = "core/game_room.php/create"
+GAME_ROOM_LIST = "core/game_room.php/list"
+GAME_ROOM_JOIN = "core/game_room.php/{room_id}/join"
+GAME_ROOM_LEAVE = "core/game_room.php/leave"
+GAME_ROOM_PLAYERS = "core/game_room.php/players"
+GAME_ROOM_HEARTBEAT = "core/game_room.php/heartbeat"
+GAME_ROOM_CURRENT = "core/game_room.php/current"
+GAME_ROOM_STOP = "core/game_room.php/stop"
+GAME_ROOM_KICK = "core/game_room.php/kick"
+GAME_ROOM_PASSWORD = "core/game_room.php/password"
 
 
 class Rooms:

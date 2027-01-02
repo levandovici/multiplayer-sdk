@@ -11,7 +11,7 @@
 #include "CoreMinimal.h"
 #include "MultiplayerRealtime.generated.h"
 
-/** Result of POST /api/realtime.php/token. */
+/** Result of POST /api/module/realtime.php/token. */
 USTRUCT(BlueprintType)
 struct MULTIPLAYER_API FMultiplayerRealtimeTokenResult
 {

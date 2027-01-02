@@ -14,10 +14,10 @@ namespace requests {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* MatchmakingCreate = "matchmaking.php/create";
-    constexpr const char* MatchmakingRequest = "matchmaking.php/{0}/request";
-    constexpr const char* MatchmakingResponse = "matchmaking.php/{0}/response";
-    constexpr const char* MatchmakingRequestStatus = "matchmaking.php/{0}/status";
+    constexpr const char* MatchmakingCreate = "core/matchmaking.php/create";
+    constexpr const char* MatchmakingRequest = "core/matchmaking.php/{0}/request";
+    constexpr const char* MatchmakingResponse = "core/matchmaking.php/{0}/response";
+    constexpr const char* MatchmakingRequestStatus = "core/matchmaking.php/{0}/status";
 }
 
 // ====================== ENUMS ======================

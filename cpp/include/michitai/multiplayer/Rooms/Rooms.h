@@ -15,16 +15,16 @@ namespace rooms {
 // ====================== ENDPOINTS ======================
 
 namespace Endpoints {
-    constexpr const char* GameRoomCreate = "game_room.php/create";
-    constexpr const char* GameRoomList = "game_room.php/list";
-    constexpr const char* GameRoomJoin = "game_room.php/{0}/join";
-    constexpr const char* GameRoomLeave = "game_room.php/leave";
-    constexpr const char* GameRoomPlayers = "game_room.php/players";
-    constexpr const char* GameRoomHeartbeat = "game_room.php/heartbeat";
-    constexpr const char* GameRoomCurrent = "game_room.php/current";
-    constexpr const char* GameRoomStop = "game_room.php/stop";
-    constexpr const char* GameRoomKick = "game_room.php/kick";
-    constexpr const char* GameRoomPassword = "game_room.php/password";
+    constexpr const char* GameRoomCreate = "core/game_room.php/create";
+    constexpr const char* GameRoomList = "core/game_room.php/list";
+    constexpr const char* GameRoomJoin = "core/game_room.php/{0}/join";
+    constexpr const char* GameRoomLeave = "core/game_room.php/leave";
+    constexpr const char* GameRoomPlayers = "core/game_room.php/players";
+    constexpr const char* GameRoomHeartbeat = "core/game_room.php/heartbeat";
+    constexpr const char* GameRoomCurrent = "core/game_room.php/current";
+    constexpr const char* GameRoomStop = "core/game_room.php/stop";
+    constexpr const char* GameRoomKick = "core/game_room.php/kick";
+    constexpr const char* GameRoomPassword = "core/game_room.php/password";
 }
 
 // ====================== ROOM TYPES ======================
