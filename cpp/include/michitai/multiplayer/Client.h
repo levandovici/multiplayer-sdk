@@ -9,7 +9,7 @@
 #include <nlohmann/json.hpp>
 #include "ApiResponse.h"
 #include "Types.h"
-#include "Analytics/Analytics.h"
+#include "GameCapabilities.h"
 
 namespace michitai {
 namespace multiplayer {
@@ -44,92 +44,6 @@ public:
         }
     };
 
-    // Game home. Omit the player token only for lookup_manifest.
-    JsonResponse dvs(const nlohmann::json& body, const std::string& playerToken = "") {
-        return post<JsonResponse>(url("/api/module/dvs"), body, playerToken);
-    }
-
-    JsonResponse getRoomStateCheckpoint(const std::string& playerToken) {
-        return get<JsonResponse>(url("core/game_room.php/state/checkpoint"), playerToken);
-    }
-
-    JsonResponse saveRoomStateCheckpoint(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("core/game_room.php/state/checkpoint"), body, playerToken);
-    }
-
-    JsonResponse createMreRoom(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("module/net.php/create"), body, playerToken);
-    }
-
-    JsonResponse joinMreRoom(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("module/net.php/join"), body, playerToken);
-    }
-
-    JsonResponse issueMreConnectTicket(const std::string& playerToken, const nlohmann::json& body) {
-        return post<JsonResponse>(url("module/net.php/ticket"), body, playerToken);
-    }
-
-    // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
-    JsonResponse manageDvsManifest(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/dvs/manifest"), body, "", true);
-    }
-
-    JsonResponse createGrowthProgram(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/growth/programs"), body, "", true);
-    }
-
-    JsonResponse listGrowthPrograms(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/growth/programs/list"), body, "", true);
-    }
-
-    JsonResponse createLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/campaigns"), body, "", true);
-    }
-
-    JsonResponse listLiveOpsCampaigns(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/campaigns/list"), body, "", true);
-    }
-
-    JsonResponse compareLiveOpsCampaignOutcomes(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/campaigns/outcomes"), body, "", true);
-    }
-
-    JsonResponse transitionLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/campaigns/transition"), body, "", true);
-    }
-
-    JsonResponse updateLiveOpsCampaign(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/campaigns/update"), body, "", true);
-    }
-
-    JsonResponse createLiveOpsDraft(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/config/draft"), body, "", true);
-    }
-
-    JsonResponse previewLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/config/preview"), body, "", true);
-    }
-
-    JsonResponse publishLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/config/publish"), body, "", true);
-    }
-
-    JsonResponse listLiveOpsRevisions(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/config/revisions"), body, "", true);
-    }
-
-    JsonResponse rollbackLiveOpsConfig(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/config/rollback"), body, "", true);
-    }
-
-    JsonResponse createLiveOpsReward(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/rewards"), body, "", true);
-    }
-
-    JsonResponse listLiveOpsRewards(const nlohmann::json& body) {
-        return post<JsonResponse>(url("/api/module/liveops/rewards/list"), body, "", true);
-    }
-
     /// Initialize a new client
     /// @param apiToken Public API token for game identification
     /// @param apiPrivateToken Private API token for admin operations (may be
@@ -163,9 +77,6 @@ public:
     /// Best-effort local token budget mirror updated from every response.
     TokenBudget& getTokenBudget() { return tokenBudget_; }
     const TokenBudget& getTokenBudget() const { return tokenBudget_; }
-
-    /// Optional memory-only schema-one analytics queue. Disabled until explicitly initialized.
-    Analytics& getAnalytics() { return analytics_; }
 
     /// Probe optional features advertised by the authenticated game home. Older homes may return 404.
     GameCapabilities getCapabilities() { return get<GameCapabilities>(url("core/capabilities.php")); }
@@ -461,7 +372,6 @@ private:
     std::shared_ptr<ILogger> logger_;
     bool debugLogging_ = false;
     TokenBudget tokenBudget_;
-    Analytics analytics_;
 
     /// Build the auth headers for a request: API token always, player/admin
     /// tokens only when the endpoint requires them.

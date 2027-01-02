@@ -1,22 +1,26 @@
 import unittest
 from unittest.mock import Mock
 
-from multiplayer.client import Client
+from multiplayer.core import CoreClient
+from multiplayer.module.dvs import Dvs
+from multiplayer.module.realtime.mre import MreApi
 
 
 class CoordinatorTests(unittest.TestCase):
     def test_credentials_and_paths(self):
         session = Mock()
         session.request.return_value = Mock(text='{"success":true,"xp":42}', headers={}, status_code=200)
-        client = Client("game", api_private_token="owner", session=session)
-        self.assertEqual(client.dvs({"action": "lookup_manifest"}).data["xp"], 42)
-        client.dvs({"action": "progress"}, "player")
-        client.manage_dvs_manifest({})
-        client.get_room_state_checkpoint("player")
-        client.save_room_state_checkpoint("player", {"expected_seq": 0})
-        client.create_mre_room("player", {})
-        client.join_mre_room("player", {})
-        client.issue_mre_connect_ticket("player", {})
+        client = CoreClient("game", api_private_token="owner", session=session)
+        dvs = Dvs(client)
+        mre = MreApi(client)
+        self.assertEqual(dvs.send({"action": "lookup_manifest"}).data["xp"], 42)
+        dvs.send({"action": "progress"}, "player")
+        dvs.manage_manifest({})
+        client.rooms.get_state_checkpoint_json("player")
+        client.rooms.save_state_checkpoint_json("player", {"expected_seq": 0})
+        mre.create_room("player", {})
+        mre.join_room("player", {})
+        mre.issue_connect_ticket("player", {})
         calls = session.request.call_args_list
         self.assertEqual(len(calls), 8)
         for i, path in enumerate(["/api/module/dvs", "/api/module/dvs", "/api/module/dvs/manifest",

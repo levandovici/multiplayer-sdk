@@ -29,45 +29,57 @@ set(CPR_ENABLE_CURL_HTTP_ONLY OFF CACHE BOOL "" FORCE)
 set(ENABLE_WEBSOCKETS ON CACHE BOOL "" FORCE)   # curl < 8.11 needed this opt-in
 FetchContent_MakeAvailable(cpr)
 
-# SDK library
-add_library(multiplayer_sdk STATIC
+# Base shared transport library (MICHITAI.MULTIPLAYER)
+add_library(michitai_multiplayer STATIC
   src/Client.cpp
-  src/Analytics.cpp
 )
+target_include_directories(michitai_multiplayer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(michitai_multiplayer PUBLIC nlohmann_json::nlohmann_json cpr::cpr)
+target_compile_features(michitai_multiplayer PUBLIC cxx_std_17)
+
+# Core layer target (MICHITAI.MULTIPLAYER.CORE)
+add_library(michitai_multiplayer_core INTERFACE)
+target_link_libraries(michitai_multiplayer_core INTERFACE michitai_multiplayer)
+
+# Module layer target (MICHITAI.MULTIPLAYER.MODULE)
+add_library(michitai_multiplayer_module STATIC
+  src/Module/Analytics.cpp
+)
+target_include_directories(michitai_multiplayer_module PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(michitai_multiplayer_module PUBLIC michitai_multiplayer)
+target_compile_features(michitai_multiplayer_module PUBLIC cxx_std_17)
+
+# Umbrella SDK library combining base + Core + Module
+add_library(multiplayer_sdk INTERFACE)
 
 # Public headers
-target_include_directories(multiplayer_sdk
-  PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
+target_link_libraries(multiplayer_sdk INTERFACE michitai_multiplayer_core michitai_multiplayer_module)
 
 # Link dependencies
-target_link_libraries(multiplayer_sdk
-  PUBLIC nlohmann_json::nlohmann_json
-  PUBLIC cpr::cpr
-)
+target_link_libraries(michitai_multiplayer PUBLIC nlohmann_json::nlohmann_json cpr::cpr)
 
 # Realtime.h calls libcurl's WS API directly (curl_ws_send/recv) — link the
 # curl target whether cpr bundled it or found a system one.
 if(TARGET libcurl)
-  target_link_libraries(multiplayer_sdk PUBLIC libcurl)
+  target_link_libraries(michitai_multiplayer_module PUBLIC libcurl)
 elseif(TARGET CURL::libcurl)
-  target_link_libraries(multiplayer_sdk PUBLIC CURL::libcurl)
+  target_link_libraries(michitai_multiplayer_module PUBLIC CURL::libcurl)
 else()
   find_package(CURL REQUIRED)
-  target_link_libraries(multiplayer_sdk PUBLIC CURL::libcurl)
+  target_link_libraries(michitai_multiplayer_module PUBLIC CURL::libcurl)
 endif()
 
 # Threads for the realtime receive/heartbeat loops
 find_package(Threads REQUIRED)
-target_link_libraries(multiplayer_sdk PUBLIC Threads::Threads)
+target_link_libraries(michitai_multiplayer_module PUBLIC Threads::Threads)
 
 # Realtime's UDP channel uses raw sockets — Winsock on Windows.
 if(WIN32)
-  target_link_libraries(multiplayer_sdk PUBLIC ws2_32)
+  target_link_libraries(michitai_multiplayer_module PUBLIC ws2_32)
 endif()
 
 # Set C++ standard
-target_compile_features(multiplayer_sdk PUBLIC cxx_std_17)
+
 
 # Example executable
 add_executable(game_example

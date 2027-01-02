@@ -31,96 +31,6 @@ public class Client {
         public String rawJson;
     }
 
-    // Game home. Omit the player token only for lookup_manifest.
-    public JsonResponse dvs(Object body) throws IOException {
-        return dvs(body, null);
-    }
-
-    public JsonResponse dvs(Object body, String playerToken) throws IOException {
-        return send("POST", url("/api/module/dvs"), body, JsonResponse.class, playerToken, false);
-    }
-
-    public JsonResponse getRoomStateCheckpoint(String playerToken) throws IOException {
-        return send("GET", url("core/game_room.php/state/checkpoint"), null, JsonResponse.class, playerToken, false);
-    }
-
-    public JsonResponse saveRoomStateCheckpoint(String playerToken, Object body) throws IOException {
-        return send("POST", url("core/game_room.php/state/checkpoint"), body, JsonResponse.class, playerToken, false);
-    }
-
-    public JsonResponse createMreRoom(String playerToken, Object body) throws IOException {
-        return send("POST", url("module/net.php/create"), body, JsonResponse.class, playerToken, false);
-    }
-
-    public JsonResponse joinMreRoom(String playerToken, Object body) throws IOException {
-        return send("POST", url("module/net.php/join"), body, JsonResponse.class, playerToken, false);
-    }
-
-    public JsonResponse issueMreConnectTicket(String playerToken, Object body) throws IOException {
-        return send("POST", url("module/net.php/ticket"), body, JsonResponse.class, playerToken, false);
-    }
-
-    // Publisher tools only. Use central for manifests and the game home for LiveOps and growth.
-    public JsonResponse manageDvsManifest(Object body) throws IOException {
-        return send("POST", url("/api/module/dvs/manifest"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse createGrowthProgram(Object body) throws IOException {
-        return send("POST", url("/api/module/growth/programs"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse listGrowthPrograms(Object body) throws IOException {
-        return send("POST", url("/api/module/growth/programs/list"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse createLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/campaigns"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse listLiveOpsCampaigns(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/campaigns/list"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse compareLiveOpsCampaignOutcomes(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/campaigns/outcomes"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse transitionLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/campaigns/transition"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse updateLiveOpsCampaign(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/campaigns/update"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse createLiveOpsDraft(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/config/draft"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse previewLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/config/preview"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse publishLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/config/publish"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse listLiveOpsRevisions(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/config/revisions"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse rollbackLiveOpsConfig(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/config/rollback"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse createLiveOpsReward(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/rewards"), body, JsonResponse.class, null, true);
-    }
-
-    public JsonResponse listLiveOpsRewards(Object body) throws IOException {
-        return send("POST", url("/api/module/liveops/rewards/list"), body, JsonResponse.class, null, true);
-    }
-
     private final String apiToken;
     private final String apiPrivateToken;
     private final String baseUrl;
@@ -129,7 +39,6 @@ public class Client {
     private final ObjectMapper objectMapper;
     private volatile boolean debugLogging = false;
     private final TokenBudget tokenBudget = new TokenBudget();
-    private final Analytics analytics;
 
     /**
      * Enable verbose request/response body logging. Default false — response
@@ -171,7 +80,6 @@ public class Client {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(30))
             .build();
-        this.analytics = new Analytics(this);
     }
 
     /**
@@ -232,11 +140,6 @@ public class Client {
     /** Best-effort local token budget mirror updated from every response. */
     public TokenBudget getTokenBudget() {
         return tokenBudget;
-    }
-
-    /** Optional memory-only schema-one analytics queue. Disabled until explicitly initialized. */
-    public Analytics getAnalytics() {
-        return analytics;
     }
 
     /** Probe optional features advertised by the authenticated game home. Older homes may return 404. */

@@ -8,7 +8,7 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from multiplayer import Client  # noqa: E402
+from multiplayer import MultiplayerClient as Client  # noqa: E402
 
 
 class FakeResponse:

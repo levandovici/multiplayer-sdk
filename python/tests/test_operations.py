@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from multiplayer import Client, generate_operation_id, OPERATION_ID_LENGTH  # noqa: E402
+from multiplayer import MultiplayerClient as Client, generate_operation_id, OPERATION_ID_LENGTH  # noqa: E402
 from multiplayer.operations import resolve_operation_id  # noqa: E402
 
 OPERATION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -107,12 +107,12 @@ class OperationIdWireShapeTest(unittest.TestCase):
     def test_matchmaking_requests_send_operation_id(self):
         self.client.matchmaking_requests.request_to_join("PT", "mm-1")
         self.assert_valid_operation_id(self.last_body())
-        from multiplayer.matchmaking.requests.enums import MatchmakingRequestAction
+        from multiplayer.core.matchmaking.requests.enums import MatchmakingRequestAction
         self.client.matchmaking_requests.respond("PT", "req-1", MatchmakingRequestAction.APPROVE)
         self.assert_valid_operation_id(self.last_body())
 
     def test_realtime_token_claim_sends_operation_id(self):
-        from multiplayer.rooms.realtime.realtime import get_token
+        from multiplayer.module.realtime.realtime import get_token
         get_token(self.client, "PT")
         body = self.last_body()
         self.assertIsNotNone(body)

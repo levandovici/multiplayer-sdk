@@ -17,9 +17,9 @@ from multiplayer import (
     ConsoleLogger,
     RoomTargetPlayers,
 )
-from multiplayer.matchmaking import MatchmakingRequestAction
-from multiplayer.rooms.actions import RoomCompleteActionStatus
-from multiplayer.rooms.updates import PollUpdates
+from multiplayer.core.matchmaking import MatchmakingRequestAction
+from multiplayer.core.rooms.actions import RoomCompleteActionStatus
+from multiplayer.core.rooms.updates import PollUpdates
 
 
 @dataclass

@@ -3,7 +3,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Michitai.Multiplayer;
-using Michitai.Multiplayer.Players;
+using Michitai.Multiplayer.Core.Players;
+using Michitai.Multiplayer.Module.Analytics;
 using UnityEngine;
 
 namespace Michitai.Samples
@@ -16,6 +17,7 @@ namespace Michitai.Samples
         private string gameKey = "", playerToken = "", message = "";
         private bool permitted, busy;
         private Client client;
+        private SessionAnalytics analytics;
         private readonly HttpClient http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(15) };
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
@@ -32,7 +34,7 @@ namespace Michitai.Samples
         public async Task<AnalyticsFlushResult> SendAsync(string key, string token, bool permission)
         {
             if (busy) throw new InvalidOperationException("A sample request is already running.");
-            client?.Analytics.Shutdown();
+            analytics?.Shutdown();
             if (!ValidHome(homeApi) || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(token))
                 throw new ArgumentException("Enter a trusted game home, public game key and test player token.");
             if (!permission) throw new InvalidOperationException("Gameplay permission is required.");
@@ -40,14 +42,15 @@ namespace Michitai.Samples
             try
             {
                 client = new Client(key, baseUrl: homeApi, httpClient: http);
+                analytics = new SessionAnalytics(client);
                 var ct = lifetime.Token;
                 var login = await Players.AuthenticatePlayer<PlayerData>(client, token, ct);
                 if (!login.success) throw new InvalidOperationException("Test player sign-in failed.");
-                if (!await client.Analytics.InitializeAsync(token, permission, ct))
+                if (!await analytics.InitializeAsync(token, permission, ct))
                     throw new InvalidOperationException("Analytics is unavailable on this home.");
-                if (client.Analytics.TrackSessionStart() != TrackResult.Queued)
+                if (analytics.TrackSessionStart() != TrackResult.Queued)
                     throw new InvalidOperationException("Could not queue the synthetic session.");
-                return await client.Analytics.FlushAsync(ct);
+                return await analytics.FlushAsync(ct);
             }
             finally { busy = false; }
         }
@@ -68,20 +71,20 @@ namespace Michitai.Samples
             {
                 playerToken = "";
                 permitted = false;
-                client?.Analytics.Shutdown();
+                analytics?.Shutdown();
             }
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) client?.Analytics.Pause();
-            else client?.Analytics.Resume();
+            if (paused) analytics?.Pause();
+            else analytics?.Resume();
         }
 
         private void OnDestroy()
         {
             lifetime.Cancel();
-            client?.Analytics.Shutdown();
+            analytics?.Shutdown();
             http.Dispose();
             lifetime.Dispose();
         }

@@ -3,15 +3,15 @@
 #include <vector>
 #include <memory>
 #include "../include/michitai/multiplayer/Client.h"
-#include "../include/michitai/multiplayer/Players/Players.h"
-#include "../include/michitai/multiplayer/Games/Games.h"
-#include "../include/michitai/multiplayer/Time/Time.h"
-#include "../include/michitai/multiplayer/Rooms/Rooms.h"
-#include "../include/michitai/multiplayer/Rooms/Actions/Actions.h"
-#include "../include/michitai/multiplayer/Rooms/Updates/Updates.h"
-#include "../include/michitai/multiplayer/Matchmaking/Matchmaking.h"
-#include "../include/michitai/multiplayer/Matchmaking/Requests/Requests.h"
-#include "../include/michitai/multiplayer/Leaderboard/Leaderboard.h"
+#include "../include/michitai/multiplayer/Core/Players/Players.h"
+#include "../include/michitai/multiplayer/Core/Games/Games.h"
+#include "../include/michitai/multiplayer/Core/Time/Time.h"
+#include "../include/michitai/multiplayer/Core/Rooms/Rooms.h"
+#include "../include/michitai/multiplayer/Core/Rooms/Actions/Actions.h"
+#include "../include/michitai/multiplayer/Core/Rooms/Updates/Updates.h"
+#include "../include/michitai/multiplayer/Core/Matchmaking/Matchmaking.h"
+#include "../include/michitai/multiplayer/Core/Matchmaking/Requests/Requests.h"
+#include "../include/michitai/multiplayer/Core/Leaderboard/Leaderboard.h"
 #include "../include/michitai/multiplayer/Types.h"
 
 // Optional Steam login demo — requires the real Steamworks SDK (>= 1.57):
@@ -20,7 +20,7 @@
 // steam_api64.dll + steam_appid.txt next to the exe. See the commented
 // block in CMakeLists.txt.
 #ifdef MICHITAI_STEAM
-#include "../include/michitai/multiplayer/Steam/SteamTicket.h"
+#include "../include/michitai/multiplayer/Core/Steam/SteamTicket.h"
 #endif
 
 using namespace michitai::multiplayer;
@@ -276,7 +276,7 @@ void runSteamLoginDemo() {
     });
 #else
     std::cout << "[STEAM] Built without MICHITAI_STEAM — see "
-                 "include/michitai/multiplayer/Steam/SteamTicket.h" << std::endl;
+                 "include/michitai/multiplayer/Core/Steam/SteamTicket.h" << std::endl;
 #endif
 }
 

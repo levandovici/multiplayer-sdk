@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from multiplayer import Client  # noqa: E402
-from multiplayer.rooms.realtime.realtime import Realtime, RealtimeRecovery, realtime_server_url, resume  # noqa: E402
-from multiplayer.rooms.realtime.models import RealtimeServerInfo, TokenResponse  # noqa: E402
+from multiplayer import MultiplayerClient as Client  # noqa: E402
+from multiplayer.module.realtime.realtime import Realtime, RealtimeRecovery, realtime_server_url, resume  # noqa: E402
+from multiplayer.module.realtime.models import RealtimeServerInfo, TokenResponse  # noqa: E402
 
 _CLOSE = object()
 _CONNECTION_ID = "00000000-0000-0000-0000-000000000001"

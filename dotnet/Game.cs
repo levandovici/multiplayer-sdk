@@ -3,15 +3,15 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Michitai;
 using Michitai.Multiplayer;
-using Michitai.Multiplayer.Time;
-using Michitai.Multiplayer.Games;
-using Michitai.Multiplayer.Players;
-using Michitai.Multiplayer.Matchmaking;
-using Michitai.Multiplayer.Matchmaking.Requests;
-using Michitai.Multiplayer.Rooms;
-using Michitai.Multiplayer.Rooms.Actions;
-using Michitai.Multiplayer.Rooms.Updates;
-using Michitai.Multiplayer.Leaderboard;
+using Michitai.Multiplayer.Core.Time;
+using Michitai.Multiplayer.Core.Games;
+using Michitai.Multiplayer.Core.Players;
+using Michitai.Multiplayer.Core.Matchmaking;
+using Michitai.Multiplayer.Core.Matchmaking.Requests;
+using Michitai.Multiplayer.Core.Rooms;
+using Michitai.Multiplayer.Core.Rooms.Actions;
+using Michitai.Multiplayer.Core.Rooms.Updates;
+using Michitai.Multiplayer.Core.Leaderboard;
 using Michitai.Multiplayer.Errors;
 
 public class Game

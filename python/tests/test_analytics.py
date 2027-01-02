@@ -9,7 +9,7 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from multiplayer import Analytics, Client, FlushStatus, TrackResult  # noqa: E402
+from multiplayer import Analytics, MultiplayerClient as Client, FlushStatus, TrackResult  # noqa: E402
 
 
 def capabilities(max_events=25, max_bytes=65536):

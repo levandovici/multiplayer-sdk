@@ -3,11 +3,11 @@ package com.michitai.multiplayer;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-import com.michitai.multiplayer.rooms.realtime.Realtime;
-import com.michitai.multiplayer.rooms.realtime.RealtimeRecovery;
-import com.michitai.multiplayer.rooms.realtime.RealtimeRecoveryException;
-import com.michitai.multiplayer.rooms.realtime.RealtimeServerInfo;
-import com.michitai.multiplayer.rooms.realtime.TokenResponse;
+import com.michitai.multiplayer.module.realtime.Realtime;
+import com.michitai.multiplayer.module.realtime.RealtimeRecovery;
+import com.michitai.multiplayer.module.realtime.RealtimeRecoveryException;
+import com.michitai.multiplayer.module.realtime.RealtimeServerInfo;
+import com.michitai.multiplayer.module.realtime.TokenResponse;
 
 import java.io.IOException;
 import java.io.InputStream;

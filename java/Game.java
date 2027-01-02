@@ -1,16 +1,16 @@
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.michitai.multiplayer.*;
 import com.michitai.multiplayer.errors.*;
-import com.michitai.multiplayer.games.*;
-import com.michitai.multiplayer.leaderboard.*;
-import com.michitai.multiplayer.matchmaking.*;
-import com.michitai.multiplayer.matchmaking.requests.*;
-import com.michitai.multiplayer.players.*;
-import com.michitai.multiplayer.rooms.*;
-import com.michitai.multiplayer.rooms.actions.*;
-import com.michitai.multiplayer.rooms.realtime.*;
-import com.michitai.multiplayer.rooms.updates.*;
-import com.michitai.multiplayer.time.*;
+import com.michitai.multiplayer.core.games.*;
+import com.michitai.multiplayer.core.leaderboard.*;
+import com.michitai.multiplayer.core.matchmaking.*;
+import com.michitai.multiplayer.core.matchmaking.requests.*;
+import com.michitai.multiplayer.core.players.*;
+import com.michitai.multiplayer.core.rooms.*;
+import com.michitai.multiplayer.core.rooms.actions.*;
+import com.michitai.multiplayer.module.realtime.*;
+import com.michitai.multiplayer.core.rooms.updates.*;
+import com.michitai.multiplayer.core.time.*;
 
 import java.io.IOException;
 import java.util.HashMap;

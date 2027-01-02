@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from multiplayer import Client, resolution_capabilities, supports_route_capability  # noqa: E402
+from multiplayer import MultiplayerClient as Client, resolution_capabilities, supports_route_capability  # noqa: E402
 
 
 class FakeResponse:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from multiplayer.client import Client
+from multiplayer import MultiplayerClient as Client
 
 
 class _FakeResponse:

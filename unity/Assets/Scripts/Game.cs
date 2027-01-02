@@ -1,16 +1,16 @@
 using Michitai;
 using Michitai.Multiplayer;
 using Michitai.Multiplayer.Errors;
-using Michitai.Multiplayer.Games;
-using Michitai.Multiplayer.Leaderboard;
-using Michitai.Multiplayer.Matchmaking;
-using Michitai.Multiplayer.Matchmaking.Requests;
-using Michitai.Multiplayer.Players;
-using Michitai.Multiplayer.Rooms;
-using Michitai.Multiplayer.Rooms.Actions;
-using Michitai.Multiplayer.Rooms.Realtime;
-using Michitai.Multiplayer.Rooms.Updates;
-using Michitai.Multiplayer.Time;
+using Michitai.Multiplayer.Core.Games;
+using Michitai.Multiplayer.Core.Leaderboard;
+using Michitai.Multiplayer.Core.Matchmaking;
+using Michitai.Multiplayer.Core.Matchmaking.Requests;
+using Michitai.Multiplayer.Core.Players;
+using Michitai.Multiplayer.Core.Rooms;
+using Michitai.Multiplayer.Core.Rooms.Actions;
+using Michitai.Multiplayer.Module.Realtime;
+using Michitai.Multiplayer.Core.Rooms.Updates;
+using Michitai.Multiplayer.Core.Time;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -89,13 +89,13 @@ public class Game : MonoBehaviour
         // Server Time
         await SafeExecute(async () =>
         {
-            var time = await Michitai.Multiplayer.Time.Time.GetServerTime(client);
+            var time = await Michitai.Multiplayer.Core.Time.Time.GetServerTime(client);
             Debug.Log($"[TIME] Server UTC: {time.Utc}");
         }, "GetServerTime");
 
         await SafeExecute(async () =>
         {
-            var timeOffset = await Michitai.Multiplayer.Time.Time.GetServerTimeWithOffset(client, 3);
+            var timeOffset = await Michitai.Multiplayer.Core.Time.Time.GetServerTimeWithOffset(client, 3);
             Debug.Log($"[TIME] Server UTC+3: {timeOffset.Utc}");
         }, "GetServerTimeWithOffset");
 

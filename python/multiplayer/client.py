@@ -61,41 +61,6 @@ class Client:
         self._debug_logging = debug_logging
         self.token_budget = TokenBudget()
 
-        # Service facades (imported lazily to avoid circular imports)
-        from .games.games import Games
-        from .leaderboard.leaderboard import Leaderboard
-        from .matchmaking.matchmaking import Matchmaking
-        from .matchmaking.requests.requests import MatchmakingRequests
-        from .moderation.moderation import Moderation
-        from .players.players import Players
-        from .rooms.actions.actions import Actions
-        from .regions.regions import Regions
-        from .rooms.rooms import Rooms
-        from .rooms.updates.updates import Updates
-        from .time.time import Time
-        from .liveops.liveops import LiveOps
-        from .saves.saves import Saves
-        from .growth.growth import Growth
-        from .analytics.analytics import Analytics
-        from .logic.logic import Logic
-
-        self.players = Players(self)
-        self.rooms = Rooms(self)
-        self.actions = Actions(self)
-        self.updates = Updates(self)
-        self.matchmaking = Matchmaking(self)
-        self.matchmaking_requests = MatchmakingRequests(self)
-        self.leaderboard = Leaderboard(self)
-        self.games = Games(self)
-        self.time = Time(self)
-        self.moderation = Moderation(self)
-        self.regions = Regions(self)
-        self.liveops = LiveOps(self)
-        self.saves = Saves(self)
-        self.growth = Growth(self)
-        self.analytics = Analytics(self)
-        self.logic = Logic(self)
-
     @property
     def api_token(self) -> str:
         return self._api_token
@@ -116,39 +81,9 @@ class Client:
             return f"{target}?{normalized}"
         return target
 
-    # Game home. Omit the player token only for lookup_manifest.
-    def dvs(self, body: Dict[str, Any], player_token: Optional[str] = None) -> JsonResponse:
-        return self.send("POST", self.url("/api/module/dvs"), body, JsonResponse,
-                         player_token=player_token)
-
     def capabilities(self) -> JsonResponse:
         """Probe optional features advertised by the authenticated game home. Older homes may return 404."""
         return self.send("GET", self.url("core/capabilities.php"), None, JsonResponse)
-
-    def get_room_state_checkpoint(self, player_token: str) -> JsonResponse:
-        return self.send("GET", self.url("core/game_room.php/state/checkpoint"), None, JsonResponse,
-                         player_token=player_token)
-
-    def save_room_state_checkpoint(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("core/game_room.php/state/checkpoint"), body, JsonResponse,
-                         player_token=player_token)
-
-    def create_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("module/net.php/create"), body, JsonResponse,
-                         player_token=player_token)
-
-    def join_mre_room(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("module/net.php/join"), body, JsonResponse,
-                         player_token=player_token)
-
-    def issue_mre_connect_ticket(self, player_token: str, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("module/net.php/ticket"), body, JsonResponse,
-                         player_token=player_token)
-
-    # Central only. Never ship the private token in a game.
-    def manage_dvs_manifest(self, body: Dict[str, Any]) -> JsonResponse:
-        return self.send("POST", self.url("/api/module/dvs/manifest"), body, JsonResponse,
-                         use_private_token=True)
 
     def send(
         self,

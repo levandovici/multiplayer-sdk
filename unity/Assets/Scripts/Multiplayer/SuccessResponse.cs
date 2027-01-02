@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
-using static Michitai.Multiplayer.Time.Time;
+using static Michitai.Multiplayer.Core.Time.Time;
 
 namespace Michitai.Multiplayer
 {

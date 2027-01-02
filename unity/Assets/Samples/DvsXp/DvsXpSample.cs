@@ -3,8 +3,8 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Michitai.Multiplayer;
-using Michitai.Multiplayer.Dvs;
-using Michitai.Multiplayer.Players;
+using Michitai.Multiplayer.Module.Dvs;
+using Michitai.Multiplayer.Core.Players;
 using UnityEngine;
 
 namespace Michitai.Samples

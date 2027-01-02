@@ -74,11 +74,11 @@ public class GameCapabilities extends ApiResponse {
 
     @JsonIgnore
     public int maxEvents() {
-        return analyticsEnabled() ? Math.min(Analytics.ANALYTICS_BATCH_MAX_EVENTS, features.analyticsBatch.limits.maxEvents) : 0;
+        return analyticsEnabled() ? Math.min(25, features.analyticsBatch.limits.maxEvents) : 0;
     }
 
     @JsonIgnore
     public int maxBatchBytes() {
-        return analyticsEnabled() ? Math.min(Analytics.ANALYTICS_BATCH_MAX_BYTES, features.analyticsBatch.limits.maxBatchBytes) : 0;
+        return analyticsEnabled() ? Math.min(65536, features.analyticsBatch.limits.maxBatchBytes) : 0;
     }
 }

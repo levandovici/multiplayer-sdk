@@ -1,0 +1,8 @@
+{
+  "name": "MICHITAI.MULTIPLAYER.MODULE",
+  "rootNamespace": "Michitai.Multiplayer.Module",
+  "references": [
+    "MICHITAI.MULTIPLAYER",
+    "MICHITAI.MULTIPLAYER.CORE"
+  ]
+}
