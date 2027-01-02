@@ -134,7 +134,7 @@ struct MULTIPLAYER_API FMultiplayerDvsCommand
 };
 
 /** Simulation contract games implement. Determinism rules are documented in
- *  docs/DVS-Local-Replay-v1.md — schema, tick rate, RNG use, overflow and
+ *  docs/module/dvs/DVS-Local-Replay-v1.md — schema, tick rate, RNG use, overflow and
  *  rounding are part of the rules version. */
 class MULTIPLAYER_API IMultiplayerDvsSimulation
 {

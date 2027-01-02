@@ -130,7 +130,7 @@ current → realtime-token mint → leave end to end), and the DVS v1
 golden-vector suite (`tests/Dvs/v1.json`, the same fixture the .NET harness
 verifies against). The harness then builds the game
 target and packages a desktop player with RunUAT. Results and exact
-engine/toolchain versions are recorded in `docs/API-3.0-BASELINE.md`.
+engine/toolchain versions are recorded in `docs/versions/api-3.0/API-3.0-BASELINE.md`.
 
 ## Sprint and Blueprint quickstart
 
