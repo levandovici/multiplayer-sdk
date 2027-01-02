@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
-using static Michitai.Multiplayer.Core.Time.Time;
 
 namespace Michitai.Multiplayer
 {
@@ -32,7 +31,7 @@ namespace Michitai.Multiplayer
         {
             get
             {
-                return ParseUtc(updated_at);
+                return DateTimeOffset.TryParse(updated_at, out var value) ? value : (DateTimeOffset?)null;
             }
         }
     }
